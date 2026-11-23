@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>KOBO Brain</title>
+<link rel="icon" href="icons/icon-32.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div id="brand"></div>
+    <p class="eyebrow" id="company">Your company brain</p>
+    <input id="search" type="search" placeholder="Search the brain…" aria-label="Search the brain" autocomplete="off">
+    <ul class="files" id="files" aria-label="Files in this brain"></ul>
+    <div class="stack">
+      <button class="btn primary" id="new-note" type="button">+ New note</button>
+      <div class="row2"><button class="btn" id="export" type="button">Export .zip</button><button class="btn" id="import" type="button">Import</button></div>
+      <input id="import-file" type="file" accept=".zip,application/zip" hidden>
+      <input id="folder-input" type="file" webkitdirectory hidden>
+      <p class="links"><button class="quiet" id="demo" type="button">Example company</button> · <button class="quiet" id="feedback" type="button">Give feedback</button> · <button class="quiet" id="reset" type="button">Start over</button></p>
+      <p class="error" id="error" role="alert" hidden></p>
+      <p class="muted">Stored in this browser only. Nothing is sent to KOBO.</p>
+    </div>
+  </aside>
+  <main class="stage" id="stage">
+    <div class="stage-top">
+      <span class="ctl"><span class="seg" role="tablist" aria-label="View">
+        <button type="button" role="tab" data-view="brain" aria-selected="true">Brain</button><button type="button" role="tab" data-view="wiki" aria-selected="false">Wiki</button><button type="button" role="tab" data-view="trust" aria-selected="false">Trust</button></span>
+        <span class="pill" id="stats">Empty brain</span></span>
+      <span class="ctl" id="tools-brain"><span class="legend"><i style="background:#00764a"></i>in folders<i style="background:#6b7a6c"></i>top level<i style="background:#c98a2b"></i>hidden text removed</span><button class="ghost" id="pause" type="button" aria-pressed="false">Pause motion</button></span>
+      <span class="ctl" id="tools-wiki" hidden><button class="ghost" id="edit" type="button">Edit</button><button class="ghost" id="show-in-brain" type="button">Show in brain</button></span>
+    </div>
+    <div id="graph" class="view"></div>
+    <article id="wiki" class="view wiki" hidden></article>
+    <section id="trust" class="view trustv" hidden aria-label="Trust filter"></section>
+    <div class="overlay" id="welcome" hidden>
+      <div class="sheet"><h2>A brain for your company</h2>
+        <p class="muted">Linked notes you own, shown as a graph and a wiki. Everything that goes in is scanned for hidden text first. It stays in this browser.</p>
+        <div class="choices">
+          <button class="choice-card" id="see-demo" type="button"><b>See an example company</b><span>A seed fund with decisions, people and investors. Sample data, removed with one click.</span></button>
+          <button class="choice-card" id="start-own" type="button"><b>Start your own brain</b><span>A few questions and your first files exist.</span></button>
+        </div></div>
+    </div>
+    <div class="overlay" id="kickoff" hidden>
+      <form class="sheet" id="kick-form">
+        <h2>Let’s set up your company brain</h2>
+        <p class="muted">A few answers and the first files exist. Skip what you don’t know.</p>
+        <fieldset class="field"><legend>Is this for an existing company or a new one?</legend>
+          <div class="choice"><label><input type="radio" name="kind" value="existing" checked> Existing company</label><label><input type="radio" name="kind" value="new"> New company</label></div></fieldset>
+        <div class="field"><label for="k-company">Company name</label><input id="k-company" name="company" type="text" maxlength="80" autocomplete="organization"></div>
+        <div class="field"><label for="k-what" id="l-what">What does the company do?</label><textarea id="k-what" name="what" maxlength="300"></textarea></div>
+        <div class="row"><div class="field" style="flex:1"><label for="k-name">Your name</label><input id="k-name" name="name" type="text" maxlength="80" autocomplete="name"></div>
+          <div class="field" style="flex:1"><label for="k-role">Your role</label><input id="k-role" name="role" type="text" maxlength="80"></div></div>
+        <fieldset class="field"><legend>Which tools do you use?</legend>
+          <div class="choice" id="k-tools"></div></fieldset>
+        <div class="field"><label for="k-storage">Where do you keep your files?</label>
+          <select id="k-storage" name="storage"><option value="">Choose…</option><option>Google Drive</option><option>iCloud</option><option>Microsoft 365</option><option>Own server</option><option>Other</option></select></div>
+        <div class="field" id="f-it"><label for="k-it">Who looks after IT?</label>
+          <select id="k-it" name="it"><option value="">Choose…</option><option>I do</option><option>IT team</option><option>External</option></select></div>
+        <div class="field" id="f-deciding"><label for="k-deciding">What are you deciding this week?</label><input id="k-deciding" name="deciding" type="text" maxlength="120"></div>
+        <div class="field" id="f-cofounders" hidden><label for="k-cofounders">Who is founding with you? (comma separated)</label><input id="k-cofounders" name="cofounders" type="text" maxlength="200"></div>
+        <div class="field" id="f-next" hidden><label for="k-next">What is the next step?</label><input id="k-next" name="nextStep" type="text" maxlength="160"></div>
+        <fieldset class="field"><legend>Are you raising money or tracking investors?</legend>
+          <div class="choice"><label><input type="radio" name="raising" value="no" checked> No</label><label><input type="radio" name="raising" value="yes"> Yes</label></div></fieldset>
+        <div class="field" id="f-investors" hidden><label for="k-investors">Which investors are you talking to? (comma separated)</label><input id="k-investors" name="investors" type="text" maxlength="300"></div>
+        <div class="row"><button class="btn primary" type="submit">Create my brain</button><button class="btn" type="button" id="kick-back">Back</button></div>
+      </form>
+    </div>
+    <div class="overlay" id="sheet" hidden></div>
+  </main>
+</div>
+<script type="module" src="brain-page.js"></script>
+</body>
+</html>

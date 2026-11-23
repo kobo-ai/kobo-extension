@@ -1,0 +1,34 @@
+{
+  "manifest_version": 3,
+  "name": "KOBO Brain",
+  "version": "0.2.0",
+  "description": "Your company brain as a graph and a wiki. Save from any page, hidden text is flagged first. Stored in this browser only.",
+  "minimum_chrome_version": "116",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "action": {
+    "default_title": "Open KOBO Brain",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
+  "permissions": [
+    "storage",
+    "unlimitedStorage",
+    "contextMenus",
+    "sidePanel",
+    "activeTab",
+    "scripting"
+  ]
+}

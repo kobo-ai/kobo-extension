@@ -1,0 +1,15 @@
+{
+  "name": "kobo-brain-extension",
+  "version": "0.2.0",
+  "private": true,
+  "description": "KOBO Brain Chrome extension: company brain as graph and wiki, with a hidden-text scanner. Runs locally.",
+  "scripts": {
+    "test:scan": "node tests/scan.test.mjs",
+    "test:page": "node tests/page.test.js",
+    "test:e2e": "node tests/test.js",
+    "test:handover": "node tests/sw.test.js",
+    "test": "npm run test:scan && npm run test:page && npm run test:handover && npm run test:e2e",
+    "package": "rm -f kobo-brain-0.2.0.zip && cd extension && zip -qr ../kobo-brain-0.2.0.zip . -x '*.DS_Store'"
+  },
+  "devDependencies": { "playwright": "^1.63.0" }
+}

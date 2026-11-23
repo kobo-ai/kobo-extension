@@ -1,0 +1,370 @@
+// KOBO Brain page: the same Markdown files as a graph (Brain), as readable pages (Wiki), and the scan record (Trust).
+import * as B from './lib/brain.js';
+import * as T from './lib/trust.js';
+import * as F from './lib/folder.js';
+import { Graph } from './lib/graph.js';
+import { wordmark } from './lib/mark.js';
+import { el, renderFile, download, summary, when, sheet } from './lib/ui.js';
+import { playScan, settle, findingList } from './lib/scanview.js';
+
+// Where "Give feedback" sends the user's own e-mail. The extension itself sends nothing.
+const FEEDBACK_TO = 'team@kobonow.com';
+const VERSION = chrome.runtime.getManifest().version;
+const $ = (id) => document.getElementById(id);
+const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* optional */ } } };
+
+let brain = { files: {}, company: '' };
+let view = 'brain';
+let open = null;
+let editing = false;
+let entries = [];
+const graph = new Graph($('graph'), { labels: true, onOpen: (path) => openWiki(path) });
+const brand = wordmark(); $('brand').append(brand);
+for (const tool of ['Claude', 'ChatGPT', 'Grok', 'Gemini', 'Copilot', 'Slack', 'Notion', 'Google Workspace', 'Microsoft 365'])
+  $('k-tools').append(el('label', {}, el('input', { type: 'checkbox', name: 'tools', value: tool }), ' ' + tool));
+
+const fail = (message) => { $('error').textContent = message || ''; $('error').hidden = !message; };
+const paths = () => Object.keys(brain.files);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+function blink() { graph.blink(); brand.classList.remove('blink-now'); void brand.offsetWidth; brand.classList.add('blink-now'); setTimeout(() => brand.classList.remove('blink-now'), 700); }
+
+// ---- drawing ---------------------------------------------------------
+function setView(next) {
+  view = next; pref.set('kobo.view', next);
+  for (const tab of document.querySelectorAll('.seg button')) tab.setAttribute('aria-selected', String(tab.dataset.view === view));
+  $('graph').hidden = view !== 'brain'; $('wiki').hidden = view !== 'wiki'; $('trust').hidden = view !== 'trust';
+  $('tools-brain').hidden = view !== 'brain'; $('tools-wiki').hidden = view !== 'wiki' || !open;
+  if (view === 'wiki') renderWiki();
+  if (view === 'trust') renderTrust();
+}
+
+function sidebar() {
+  const list = $('files'); list.replaceChildren();
+  const query = $('search').value.trim().toLowerCase();
+  const badge = (path) => { const s = B.trust(brain.files[path]); return el('i', { class: 'st ' + s, title: s === 'scanned' ? 'Scanned' : s === 'cleaned' ? 'Hidden text was removed' : 'Not scanned yet' }); };
+  const row = (path, label, meta, cls = '') => el('li', {}, el('button', { class: `file-row ${cls}${path === open ? ' is-open' : ''}`, type: 'button', onclick: () => openWiki(path) },
+    el('b', {}, label, badge(path)), meta ? el('span', { text: meta }) : null));
+  if (query) {
+    const hits = paths().filter((p) => p.toLowerCase().includes(query) || brain.files[p].text.toLowerCase().includes(query)).slice(0, 40);
+    if (!hits.length) list.append(el('li', { class: 'muted', text: 'Nothing found.' }));
+    for (const p of hits) {
+      const text = brain.files[p].text; const at = text.toLowerCase().indexOf(query);
+      const snip = at < 0 ? '' : text.slice(Math.max(0, at - 30), at + 60).replace(/\s+/g, ' ').replace(/\[\[|\]\]/g, '');
+      list.append(el('li', {}, el('button', { class: 'file-row col' + (p === open ? ' is-open' : ''), type: 'button', onclick: () => openWiki(p) }, el('b', { text: B.titleOf(brain, p) }), el('span', { class: 'snip', text: (p.includes('/') ? p.split('/')[0] + '/ · ' : '') + (snip ? '…' + snip + '…' : '') }))));
+    }
+    return;
+  }
+  if ('README.md' in brain.files) list.append(row('README.md', 'README.md', 'index'));
+  const folders = {};
+  for (const p of paths().filter((p) => p.includes('/')).sort()) (folders[p.split('/')[0]] ||= []).push(p);
+  for (const [name, items] of Object.entries(folders)) {
+    const box = el('details', {}, el('summary', {}, el('div', { class: 'file-row' }, el('b', { text: name + '/' }), el('span', { text: String(items.length) }))));
+    box.open = pref.get('kobo.fold.' + name, items.length <= 6 ? '1' : '0') === '1' || items.includes(open);
+    box.addEventListener('toggle', () => pref.set('kobo.fold.' + name, box.open ? '1' : '0'));
+    const inner = el('ul', { class: 'files', style: 'overflow:visible' });
+    for (const p of items) inner.append(row(p, B.display(p), '', 'sub'));
+    box.append(inner); list.append(el('li', {}, box));
+  }
+  for (const p of paths().filter((p) => !p.includes('/') && p !== 'README.md').sort()) list.append(row(p, p, ''));
+}
+
+function draw({ highlight = open } = {}) {
+  graph.set(paths(), B.links(brain), { highlight });
+  graph.status((p) => B.trust(brain.files[p]));
+  const s = B.stats(brain);
+  $('stats').textContent = summary(s);
+  $('company').textContent = brain.company ? `${brain.company} · company brain` : 'Your company brain';
+  sidebar();
+  const empty = paths().length === 0;
+  $('welcome').hidden = !empty || !$('kickoff').hidden;
+  $('export').disabled = empty; $('new-note').disabled = empty;
+  if (view === 'wiki') renderWiki();
+  if (view === 'trust') renderTrust();
+}
+
+// ---- wiki ------------------------------------------------------------
+function openWiki(path) {
+  if (!brain.files[path]) return;
+  open = path; editing = false; graph.select(path);
+  try { history.replaceState(null, '', '#' + encodeURI(path)); } catch { /* optional */ }
+  sidebar(); setView('wiki');
+}
+
+function trustBadge(file) {
+  const s = B.trust(file);
+  const text = s === 'unscanned' ? 'Not scanned yet · open Trust to scan' : s === 'cleaned' ? `Scanned · ${plural(file.scan.removed, 'hidden item')} removed · ${when(file.scan.at)}` : `Scanned · no hidden text found · ${when(file.scan.at)}`;
+  return el('span', { class: 'badge ' + s, text });
+}
+
+function renderWiki() {
+  const host = $('wiki'); const file = open && brain.files[open];
+  $('tools-wiki').hidden = view !== 'wiki' || !file;
+  $('edit').textContent = editing ? 'Cancel edit' : 'Edit';
+  if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Choose a file on the left, search, or click a dot in the brain.' }))); return; }
+  const inner = el('div', { class: 'wiki-in' });
+  if (editing) {
+    const area = el('textarea', { class: 'raw', 'aria-label': 'Markdown of ' + open, spellcheck: 'false' }); area.value = file.text;
+    inner.append(el('p', { class: 'eyebrow', text: 'Editing · ' + open }), area,
+      el('p', { class: 'muted', text: 'Plain Markdown. Link pages with [[folder/name]]. Your changes are scanned before they are stored.' }),
+      el('div', { class: 'row' }, el('button', { class: 'btn primary', type: 'button', onclick: () => saveEdit(area.value) }, 'Save'), el('button', { class: 'btn', type: 'button', onclick: () => { editing = false; renderWiki(); } }, 'Cancel')));
+    host.replaceChildren(inner); area.focus(); return;
+  }
+  inner.append(trustBadge(file), renderFile(open, file.text, { exists: (p) => p in brain.files, onOpen: openWiki }));
+  const back = B.backlinks(brain, open);
+  inner.append(el('h4', { class: 'sec', text: `Linked from · ${back.length}` }));
+  if (!back.length) inner.append(el('p', { class: 'muted', text: 'No other page links here yet.' }));
+  else inner.append(el('div', { class: 'back' }, ...back.map((b) => el('button', { class: 'bk', type: 'button', onclick: () => openWiki(b.path) }, el('b', { text: B.titleOf(brain, b.path) }), el('span', { text: b.path === 'README.md' ? 'index' : `${b.path.includes('/') ? b.path.split('/')[0] + '/ · ' : ''}${b.line}` })))));
+  host.replaceChildren(inner); host.scrollTop = 0;
+}
+
+// ---- the visible scan and the user's decision ------------------------
+/**
+ * Show the scan for an inspection (or a combined check list) and, if something was found, let the user decide.
+ * Resolves true when the text may be stored (without the flagged parts), false when the user cancels.
+ */
+async function review({ title, subject, checks, findings, saveLabel = 'Save without hidden text', cancelLabel = 'Cancel', extra = null }) {
+  const host = el('div'); const after = el('div', { class: 'stack' });
+  let decide;
+  const decision = new Promise((resolve) => { decide = resolve; });
+  const close = sheet($('sheet'), { title, body: [host, after], actions: [] });
+  const total = await playScan(host, checks, { title: 'Scanning before it is stored', subject });
+  if (!total) { await new Promise((r) => setTimeout(r, 650)); close(); settle(); return true; }
+  after.append(el('p', { text: 'The scan flagged the parts below: text a person does not see, or wording addressed to an AI. An AI reading your brain would read it.' }), findingList(findings), ...(extra ? [extra] : []),
+    el('div', { class: 'row' }, el('button', { class: 'btn primary', type: 'button', onclick: () => decide(true) }, saveLabel), el('button', { class: 'btn', type: 'button', onclick: () => decide(false) }, cancelLabel)));
+  const ok = await decision;
+  close(); settle();
+  return ok;
+}
+
+let ownWrites = 0; // storage events caused by this page's own saves
+async function commit(next, { highlight = null } = {}) { ownWrites++; brain = await B.save(next); fail(''); draw({ highlight }); }
+
+// ---- writes: every one of them goes through review() and then the gate in brain.js --------
+async function saveEdit(text) {
+  const path = open; const inspection = T.inspect(text);
+  const ok = await review({ title: 'Saving your edit', subject: path, checks: inspection.checks, findings: inspection.findings });
+  if (!ok) { await T.record({ source: 'edit', title: path, found: inspection.findings.length, decision: 'Cancelled, nothing stored', findings: inspection.findings }); return; }
+  B.setText(brain, path, text, 'edit');
+  await T.record({ source: 'edit', title: path, found: inspection.findings.length, decision: inspection.findings.length ? `Saved without ${plural(inspection.findings.length, 'hidden item')}` : 'Saved', findings: inspection.findings });
+  editing = false; await commit(brain, { highlight: path }); blink();
+}
+
+function newNote(preset = {}) {
+  let pasted = [];
+  const type = el('select', { id: 'n-type' }, ...Object.entries(B.TYPES).map(([value, label]) => el('option', { value, text: label })));
+  type.value = preset.type || 'note';
+  const title = el('input', { id: 'n-title', type: 'text', maxlength: '120' });
+  const text = el('textarea', { id: 'n-text', maxlength: '4000', style: 'min-height:140px' });
+  const hint = el('p', { class: 'muted', text: 'Do not save passwords, keys, bank details or ID numbers.' });
+  text.addEventListener('paste', (e) => {
+    const html = e.clipboardData && e.clipboardData.getData('text/html');
+    if (!html) return;
+    const read = F.readHtml(html); pasted = pasted.concat(read.hidden).slice(0, 30);
+    if (read.hidden.length) { e.preventDefault(); document.execCommand('insertText', false, read.text); hint.textContent = `${plural(read.hidden.length, 'hidden piece')} in the copied page left out. The scan will list them.`; }
+  });
+  const close = sheet($('sheet'), { title: 'New note', intro: 'Type or paste. It is scanned before it is stored.', body: [
+    el('div', { class: 'field' }, el('label', { for: 'n-type', text: 'File under' }), type),
+    el('div', { class: 'field' }, el('label', { for: 'n-title', text: 'Title' }), title),
+    el('div', { class: 'field' }, el('label', { for: 'n-text', text: 'Text' }), text), hint],
+  actions: [{ label: 'Scan and save', primary: true, run: async (shut) => {
+    if (!text.value.trim()) { text.focus(); return; }
+    const values = { type: type.value, title: title.value, text: text.value };
+    shut();
+    const inspection = T.inspect(values.text, { hidden: pasted.length ? pasted : null });
+    const ok = await review({ title: 'Saving your note', subject: values.title || 'New note', checks: inspection.checks, findings: inspection.findings });
+    const removed = inspection.findings.length;
+    if (!ok || !inspection.text.trim()) { await T.record({ source: 'note', title: values.title || 'New note', found: removed, decision: ok ? 'Nothing visible left to store' : 'Cancelled, nothing stored', findings: inspection.findings }); if (view === 'trust') renderTrust(); return; }
+    try {
+      const path = B.capture(brain, { type: values.type, title: values.title, text: inspection.text, scan: { removed } });
+      await T.record({ source: 'note', title: B.display(path), found: removed, decision: removed ? `Saved without ${plural(removed, 'hidden item')}` : 'Saved', findings: inspection.findings });
+      await commit(brain, { highlight: path }); blink(); openWiki(path);
+    } catch (err) { fail(err.message === 'brain_full' ? 'This brain has reached 200 files. Export it and start a new one.' : 'That could not be saved. Nothing was changed.'); }
+  } }, { label: 'Cancel', run: (shut) => shut() }] });
+  title.focus();
+  return close;
+}
+
+async function importFile(file) {
+  let result;
+  try { result = await B.importZip(await file.arrayBuffer()); }
+  catch (err) { fail(({ not_a_zip: 'That file is not a zip.', no_markdown_found: 'No Markdown files found in that zip.', brain_too_large: 'That brain is larger than 2 MB.', zip_too_large: 'That zip is too large.' })[err.message] || 'The zip could not be read. Nothing was changed.'); return; }
+  const findings = result.found.flatMap((f) => T.fromScan(f.findings).map((x) => ({ ...x, label: `${f.path} · ${x.label}` })));
+  const count = Object.keys(result.brain.files).length - 1;
+  const ok = await review({ title: 'Importing a brain', subject: `${file.name} · ${plural(count, 'file')}`, checks: T.summarize([{ findings }]), findings, saveLabel: 'Import without hidden text' });
+  await T.record({ source: 'import', title: plural(count, 'file'), origin: file.name, found: findings.length, decision: !ok ? 'Cancelled, nothing imported' : findings.length ? `Imported without ${plural(findings.length, 'hidden item')}` : 'Imported', findings });
+  if (!ok) { if (view === 'trust') renderTrust(); return; }
+  open = null; await commit(result.brain); blink(); setView('brain');
+}
+
+async function scanBrain() {
+  if (!paths().length) return;
+  const found = T.rescan(brain);
+  const findings = found.flatMap((f) => f.inspection.findings.map((x) => ({ ...x, label: `${f.path} · ${x.label}` })));
+  const linked = found.length ? el('p', { class: 'muted', text: 'Pages that link to the affected files: ' + ([...new Set(found.flatMap((f) => B.backlinks(brain, f.path).map((b) => b.path)))].filter((p) => p !== 'README.md').map(B.display).join(', ') || 'none') + '.' }) : null;
+  const count = paths().length - 1;
+  const ok = await review({ title: 'Scanning the whole brain', subject: plural(count, 'file'), checks: T.summarize(found.map((f) => f.inspection)), findings, saveLabel: `Remove from ${plural(found.length, 'file')}`, cancelLabel: 'Leave as is', extra: linked });
+  if (ok) for (const p of paths()) if (p !== 'README.md') B.setText(brain, p, brain.files[p].text, 'brain scan');
+  await T.record({ source: 'brain scan', title: plural(count, 'file'), found: findings.length, decision: !findings.length ? 'No hidden text found' : ok ? `Removed ${plural(findings.length, 'hidden item')}` : 'Left as is', findings });
+  await commit(brain); if (ok) blink();
+}
+
+async function trySample() {
+  const s = T.SAMPLE; const inspection = T.inspect(s.text, { hidden: s.hidden });
+  const ok = await review({ title: 'Sample: saving a passage with hidden text', subject: s.pageTitle, checks: inspection.checks, findings: inspection.findings });
+  const removed = inspection.findings.length;
+  if (ok) { const path = B.capture(brain, { type: 'note', title: s.title, text: inspection.text, url: s.url, pageTitle: s.pageTitle, scan: { removed } }); await T.record({ source: 'page', title: s.title, origin: 'sample', found: removed, decision: `Saved without ${plural(removed, 'hidden item')}`, findings: inspection.findings, sample: true }); await commit(brain, { highlight: path }); blink(); }
+  else { await T.record({ source: 'page', title: s.title, origin: 'sample', found: removed, decision: 'Cancelled, nothing stored', findings: inspection.findings, sample: true }); renderTrust(); }
+}
+
+// ---- folder scan -----------------------------------------------------
+async function folderScan(list, name) {
+  const status = el('p', { class: 'muted', text: 'Reading the folder…' });
+  const shut = sheet($('sheet'), { title: 'Scanning a folder', intro: 'Read only. Nothing in the folder is changed and nothing leaves this computer.', body: [status] });
+  document.body.classList.add('scanning');
+  let report;
+  try { report = await F.scanFolder(list, (done, total) => { status.textContent = `Checked ${done} of ${total} files…`; }); }
+  catch (err) { shut(); settle(); fail('The folder could not be read.'); return; }
+  shut();
+  const flagged = report.items.filter((x) => x.status === 'flagged');
+  const findings = flagged.flatMap((x) => x.inspection.findings.map((f) => ({ ...f, label: `${x.path} · ${f.label}` })));
+  const checked = report.items.filter((x) => x.inspection);
+  await playScanSheet(`${name} · ${plural(report.total, 'file')} found · ${report.checked} checked · ${report.flagged} with hidden text`, T.summarize(checked.map((x) => x.inspection), { styling: checked.some((x) => x.kind !== 'text') }));
+  await T.record({ source: 'folder', title: name, origin: `${plural(report.total, 'file')}, ${report.checked} checked`, found: findings.length, decision: findings.length ? `${plural(report.flagged, 'file')} with hidden text` : 'No hidden text found', findings });
+  folderReport(report, name, findings);
+}
+
+async function playScanSheet(subject, checks) {
+  const host = el('div');
+  const shut = sheet($('sheet'), { title: 'Scanning a folder', body: [host] });
+  await playScan(host, checks, { title: 'Checking the files', subject });
+  await new Promise((r) => setTimeout(r, 500)); shut(); settle();
+}
+
+function folderReport(report, name, findings) {
+  const groups = {};
+  for (const item of report.items) { const dir = item.path.includes('/') ? item.path.slice(0, item.path.lastIndexOf('/')) : '(top level)'; (groups[dir] ||= { n: 0, checked: 0, flagged: 0 }); groups[dir].n++; if (item.inspection) groups[dir].checked++; if (item.status === 'flagged') groups[dir].flagged++; }
+  const tree = el('div', { class: 'folders' }, ...Object.entries(groups).sort().slice(0, 200).map(([dir, g]) => el('div', {}, el('span', { text: dir }), el('span', { text: `${g.n} · ${g.checked} checked${g.flagged ? ` · ${g.flagged} flagged` : ''}` }))));
+  const notChecked = report.items.filter((x) => !x.inspection);
+  const kinds = {}; for (const x of notChecked) { const ext = (/\.([a-z0-9]{1,6})$/i.exec(x.name) || [, 'other'])[1].toLowerCase(); kinds[ext] = (kinds[ext] || 0) + 1; }
+  const room = Math.max(0, B.MAX_FILES - paths().length - 1);
+  const addable = report.items.filter((x) => x.inspection && x.text && x.text.trim()).slice(0, Math.min(room, 100));
+  sheet($('sheet'), { title: `${name}: ${plural(report.total, 'file')}`, intro: `${report.checked} checked for hidden text, ${report.flagged} flagged. ${notChecked.length ? `${notChecked.length} listed only (${Object.entries(kinds).sort((a, b) => b[1] - a[1]).slice(0, 5).map(([k, n]) => `${n} .${k}`).join(', ')}): this version checks .md, .txt, .html and .docx.` : ''}`,
+    body: [tree, findings.length ? el('h4', { class: 'sec', text: 'Hidden text found' }) : null, findings.length ? findingList(findings, 6) : null,
+      el('p', { class: 'muted', text: addable.length ? `Adding puts the visible text of ${plural(addable.length, 'checked file')} into the brain as pages under documents/. Hidden text stays out. The originals are not changed.` : 'There is nothing to add from this folder.' })],
+    actions: [...(addable.length ? [{ label: `Add ${plural(addable.length, 'file')} to the brain`, primary: true, run: async (shut) => {
+      shut(); let last = null;
+      if (!paths().length) brain = { files: {}, company: name.slice(0, 80) };
+      for (const item of addable) { try { last = B.addDocument(brain, { name: item.name, relPath: item.path, text: item.text, removed: item.inspection.findings.length }); } catch { break; } }
+      await commit(brain, { highlight: last }); blink(); setView('brain');
+    } }] : []), { label: 'Close', run: (shut) => { shut(); if (view === 'trust') renderTrust(); } }] });
+}
+
+async function pickFolder() {
+  fail('');
+  if (!window.showDirectoryPicker) { $('folder-input').click(); return; }
+  let handle;
+  try { handle = await window.showDirectoryPicker({ mode: 'read' }); } catch { return; } // user closed the dialog
+  const status = el('p', { class: 'muted', text: 'Listing files…' });
+  const shut = sheet($('sheet'), { title: 'Scanning a folder', body: [status] });
+  let list;
+  try { list = await F.walk(handle, (n) => { status.textContent = `Listing files… ${n}`; }); } catch { shut(); fail('The folder could not be read.'); return; }
+  shut();
+  await folderScan(list, handle.name || 'Folder');
+}
+// Used by the automated tests, which cannot operate the system folder dialog.
+window.koboScanHandle = async (handle) => folderScan(await F.walk(handle), handle.name || 'Folder');
+
+// ---- trust view ------------------------------------------------------
+async function renderTrust() {
+  entries = await T.log();
+  const host = $('trust'); const inner = el('div', { class: 'trust-in' });
+  const files = paths().filter((p) => p !== 'README.md');
+  const count = (state) => files.filter((p) => B.trust(brain.files[p]) === state).length;
+  inner.append(el('p', { class: 'eyebrow', text: 'Trust filter' }), el('h2', { text: 'Everything that enters the brain is scanned first' }),
+    el('p', { text: 'Web pages, documents and pasted text can carry words a person cannot see but an AI would read. Before anything is stored, KOBO checks it and shows you what it found. The check runs in this browser, with a fixed list of rules and no AI.' }),
+    el('div', { class: 'tiles' }, el('div', { class: 'tile' }, el('b', { text: String(count('scanned') + count('cleaned')) }), el('span', { text: 'files scanned' })), el('div', { class: 'tile cleaned' }, el('b', { text: String(count('cleaned')) }), el('span', { text: 'had hidden text removed' })), el('div', { class: 'tile' }, el('b', { text: String(count('unscanned')) }), el('span', { text: 'not scanned yet' }))),
+    el('div', { class: 'row' }, el('button', { class: 'btn primary', id: 'scan-brain', type: 'button', onclick: scanBrain, ...(files.length ? {} : { disabled: '' }) }, 'Scan brain'), el('button', { class: 'btn', id: 'scan-folder', type: 'button', onclick: pickFolder }, 'Scan a folder'), el('button', { class: 'btn', id: 'try-sample', type: 'button', onclick: trySample }, 'Try it with a sample')),
+    el('h4', { class: 'sec', text: 'The four checks' }),
+    el('ul', { class: 'chk-list is-static' }, ...T.CHECKS.map((c) => el('li', { class: 'chk is-ok' }, el('span', { class: 'chk-mark', text: '✓' }), el('span', { class: 'chk-label' }, el('b', { text: c.label }), el('small', { text: c.hint + (c.id === 'styling' ? ' · on web pages, copied page content, .html and .docx' : ' · on all text') })), el('span')))),
+    el('p', { class: 'muted', text: 'This is a list of known tricks, not a guarantee. New wording, or text inside images, is not caught. “Scanned” means these checks ran, not that the content is safe.' }),
+    el('h4', { class: 'sec', text: `Scan log · ${entries.length}` }));
+  if (!entries.length) inner.append(el('p', { class: 'muted', text: 'No scans yet. Save something, or try the sample.' }));
+  else inner.append(el('ul', { class: 'log' }, ...entries.slice(0, 100).map((e) => el('li', { class: e.found ? 'found' : '' },
+    el('div', { class: 'top' }, el('b', {}, e.title || e.source, e.sample ? el('span', { class: 'sample', text: 'sample' }) : null), el('span', { class: 'meta', text: `${e.source}${e.origin ? ' · ' + e.origin : ''} · ${when(e.at)}` })),
+    el('p', { class: 'dec', text: e.decision }), e.findings && e.findings.length ? el('details', {}, el('summary', { class: 'muted', text: `What was found (${e.findings.length})` }), findingList(e.findings, 12)) : null))),
+    el('div', { class: 'row' }, el('button', { class: 'quiet', type: 'button', onclick: async () => { await T.clearLog(); renderTrust(); } }, 'Clear log'), el('span', { class: 'muted', text: 'The log is kept on this computer only.' })));
+  host.replaceChildren(inner);
+}
+
+// ---- wiring ----------------------------------------------------------
+for (const tab of document.querySelectorAll('.seg button')) tab.addEventListener('click', () => setView(tab.dataset.view));
+$('search').addEventListener('input', sidebar);
+$('edit').addEventListener('click', () => { editing = !editing; renderWiki(); });
+$('show-in-brain').addEventListener('click', () => { setView('brain'); graph.select(open); });
+$('pause').addEventListener('click', () => { const on = $('pause').getAttribute('aria-pressed') !== 'true'; setPaused(on); });
+function setPaused(on) { $('pause').setAttribute('aria-pressed', String(on)); $('pause').textContent = on ? 'Resume motion' : 'Pause motion'; document.body.classList.toggle('motion-paused', on); graph.pause(on); pref.set('kobo.paused', on ? '1' : '0'); }
+$('new-note').addEventListener('click', () => newNote());
+$('export').addEventListener('click', () => download(B.exportZip(brain), 'kobo-brain.zip'));
+$('import').addEventListener('click', () => $('import-file').click());
+$('import-file').addEventListener('change', (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) importFile(file); });
+$('folder-input').addEventListener('change', (e) => { const list = F.fromInput(e.target.files); const first = e.target.files[0]; const name = first && first.webkitRelativePath ? first.webkitRelativePath.split('/')[0] : 'Folder'; e.target.value = ''; if (list.length) folderScan(list, name); });
+$('feedback').addEventListener('click', () => {
+  const body = ['What I tried:', '', 'What worked:', '', 'What did not work or was unclear:', '', 'What I would use this for:', '', `(KOBO Brain ${VERSION}, ${paths().length} files in my brain)`].join('\n');
+  window.open(`mailto:${FEEDBACK_TO}?subject=${encodeURIComponent('KOBO Brain ' + VERSION + ' feedback')}&body=${encodeURIComponent(body)}`);
+});
+
+async function loadDemo() { open = null; $('kickoff').hidden = true; await T.setLog(B.demoLog()); await commit(B.demo()); setView('brain'); }
+$('see-demo').addEventListener('click', loadDemo);
+$('demo').addEventListener('click', () => {
+  // Loading the example replaces what is there. Ask twice when the brain holds the user's own files.
+  const button = $('demo'); const own = paths().length && !Object.values(brain.files).some((f) => /\[sample data, /.test(f.text));
+  if (own && button.dataset.armed !== '1') { button.dataset.armed = '1'; button.textContent = 'Click again: replaces your brain (export first)'; setTimeout(() => { button.dataset.armed = ''; button.textContent = 'Example company'; }, 5000); return; }
+  button.dataset.armed = ''; button.textContent = 'Example company'; loadDemo();
+});
+$('start-own').addEventListener('click', () => { $('welcome').hidden = true; $('kickoff').hidden = false; $('k-company').focus(); });
+$('kick-back').addEventListener('click', () => { $('kickoff').hidden = true; draw(); });
+
+const form = $('kick-form');
+function sync() {
+  const isNew = form.kind.value === 'new';
+  $('f-it').hidden = isNew; $('f-deciding').hidden = isNew; $('f-cofounders').hidden = !isNew; $('f-next').hidden = !isNew;
+  $('l-what').textContent = isNew ? 'What are you building, and for whom?' : 'What does the company do?';
+  $('f-investors').hidden = form.raising.value !== 'yes';
+}
+form.addEventListener('change', sync); sync();
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const data = new FormData(form);
+  const answers = Object.fromEntries(['kind', 'company', 'what', 'name', 'role', 'storage', 'it', 'deciding', 'cofounders', 'nextStep', 'investors'].map((k) => [k, data.get(k) || '']));
+  answers.tools = data.getAll('tools'); answers.raising = data.get('raising') === 'yes';
+  const next = B.kickoff(answers);
+  $('kickoff').hidden = true; open = null;
+  await T.record({ source: 'kick-off', title: plural(Object.keys(next.files).length - 1, 'file'), found: 0, decision: 'Created from your answers' });
+  await commit(next); blink(); setView('brain');
+});
+
+$('reset').addEventListener('click', async () => {
+  const button = $('reset');
+  if (button.dataset.armed !== '1') { button.dataset.armed = '1'; button.textContent = 'Click again to delete this brain (export first)'; setTimeout(() => { button.dataset.armed = ''; button.textContent = 'Start over'; }, 5000); return; }
+  await B.reset(); await T.clearLog(); brain = { files: {}, company: '' }; button.dataset.armed = ''; button.textContent = 'Start over'; open = null; editing = false; draw(); setView('brain');
+});
+
+chrome.storage.onChanged.addListener(async (changes, area) => {
+  if (area !== 'local') return;
+  if (changes['kobo.trustlog'] && view === 'trust') renderTrust();
+  if (!changes['kobo.brain']) return;
+  if (ownWrites > 0 && changes['kobo.brain'].newValue) { ownWrites--; return; }
+  const before = new Set(paths());
+  brain = await B.load();
+  const added = paths().find((p) => !before.has(p) && p !== 'README.md');
+  if (open && !brain.files[open]) open = null;
+  draw({ highlight: added || open });
+  if (added) blink();
+});
+
+brain = await B.load();
+setPaused(pref.get('kobo.paused', '0') === '1');
+const wanted = decodeURI(location.hash.slice(1));
+draw();
+if (wanted && brain.files[wanted]) openWiki(wanted); else setView(['brain', 'wiki', 'trust'].includes(pref.get('kobo.view', 'brain')) && paths().length ? pref.get('kobo.view', 'brain') : 'brain');
+window.addEventListener('hashchange', () => { const target = decodeURI(location.hash.slice(1)); if (target && target !== open && brain.files[target]) openWiki(target); });

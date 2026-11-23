@@ -1,0 +1,26 @@
+const { chromium } = require('playwright'); const fs = require('fs'); const http = require('http'); const path = require('path');
+process.chdir(__dirname);
+(async () => {
+  const copy = fs.mkdtempSync('/tmp/kobo-ext-'); fs.cpSync(path.join(__dirname, '..', 'extension'), copy, { recursive: true });
+  const m = JSON.parse(fs.readFileSync(copy + '/manifest.json')); m.host_permissions = ['http://portfolio.example.com/*', 'http://portfolio.example.com:*/*']; fs.writeFileSync(copy + '/manifest.json', JSON.stringify(m));
+  const server = http.createServer((q, r) => { r.setHeader('content-type', 'text/html; charset=utf-8'); r.end(fs.readFileSync(path.join(__dirname, 'fixtures/article.html'))); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r)); const url = `http://portfolio.example.com:${server.address().port}/`;
+  const ctx = await chromium.launchPersistentContext(fs.mkdtempSync('/tmp/kobo-prof-'), { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: ['--host-resolver-rules=MAP portfolio.example.com 127.0.0.1', `--disable-extensions-except=${copy}`, `--load-extension=${copy}`] });
+  const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker'); const id = new URL(sw.url()).host;
+  const brain = await ctx.newPage(); await brain.goto(`chrome-extension://${id}/brain.html`); await brain.click('#see-demo'); await brain.waitForTimeout(5000);
+  await brain.addStyleTag({ content: '.eye{animation:none!important}' });
+  await brain.mouse.move(700, 790); await brain.screenshot({ path: '../store/screenshots/02-brain.png' });
+  const art = await ctx.newPage(); await art.setViewportSize({ width: 880, height: 800 }); await art.goto(url);
+  await art.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('#pick')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
+  await art.screenshot({ path: '../store/screenshots/_article.png' });
+  await sw.evaluate(async (u) => { const [tab] = await chrome.tabs.query({ url: u + '*' }); chrome.contextMenus.onClicked.dispatch({ menuItemId: 'kobo-save-selection', selectionText: 'x', pageUrl: tab.url, frameId: 0 }, tab); }, url);
+  await art.waitForTimeout(1200);
+  const panel = ctx.pages().find((p) => p.url().includes('sidepanel.html')); await panel.setViewportSize({ width: 400, height: 800 });
+  await panel.waitForTimeout(1500); await panel.screenshot({ path: '../store/screenshots/_panel-scanning.png' });
+  await panel.waitForSelector('#found:not([hidden])'); await panel.waitForTimeout(300); await panel.screenshot({ path: '../store/screenshots/_panel-found.png' });
+  await panel.click('#keep-clean'); await panel.fill('#c-title', 'Lumen Series A signed'); await panel.selectOption('#c-type', 'decision'); await panel.screenshot({ path: '../store/screenshots/_panel-edit.png' });
+  await panel.click('#capture button[type=submit]'); await panel.waitForSelector('#saved:not([hidden])'); await panel.waitForTimeout(2600); await panel.screenshot({ path: '../store/screenshots/_panel-saved.png' });
+  await brain.bringToFront(); await brain.locator('.file-row.sub', { hasText: /^lumen$/ }).click(); await brain.waitForTimeout(600); await brain.mouse.move(700, 790); await brain.screenshot({ path: '../store/screenshots/03-wiki.png' });
+  await brain.click('.seg button[data-view=trust]'); await brain.waitForTimeout(600); await brain.screenshot({ path: '../store/screenshots/04-trust.png' });
+  await ctx.close(); server.close();
+})().catch((e) => { console.error(e.message); process.exit(1); });

@@ -1,0 +1,23 @@
+KOBO Brain 0.2.0 — test build (not from the Chrome Web Store)
+
+Install
+1. Unzip this folder somewhere you will keep it.
+2. Open chrome://extensions in Chrome.
+3. Switch on "Developer mode" (top right).
+4. Click "Load unpacked" and choose the unzipped "kobo-brain" folder.
+5. Click the puzzle icon in the toolbar and pin KOBO Brain.
+
+Use
+- Click the KOBO icon: your brain opens in a tab. Choose "See an example company" or "Start your own brain".
+- On any web page: mark text, right-click, "Save to KOBO brain". It is scanned for hidden text, then you choose title, folder and links.
+- Brain / Wiki / Trust at the top switch between the graph, the readable pages and the scan record.
+- Trust > "Try it with a sample" shows the scan finding hidden text. "Scan a folder" checks .md, .txt, .html and .docx files of a folder you pick.
+- "Export .zip" gives you the brain as plain Markdown files.
+
+Data
+Everything is stored in this browser only. Nothing is sent to KOBO or anyone else.
+Removing the extension deletes the brain. Export first.
+Do not save passwords, keys, bank details or ID numbers.
+
+The scan
+A fixed list of checks for known tricks. "Scanned" means those checks ran. It does not mean the content is safe.
