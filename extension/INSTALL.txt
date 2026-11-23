@@ -1,4 +1,4 @@
-KOBO Brain 0.2.0 — test build (not from the Chrome Web Store)
+KOBO Brain 0.2.1 — test build (not from the Chrome Web Store)
 
 Install
 1. Unzip this folder somewhere you will keep it.

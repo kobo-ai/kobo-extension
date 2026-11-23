@@ -60,6 +60,14 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   await page.locator('#sheet .btn', { hasText: 'Cancel' }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
   s = await store(page); ok('cancel stores nothing', s['kobo.brain'].files['projects/lumen.md'].text === lumen.text && /Cancelled/.test(s['kobo.trustlog'][0].decision));
   await page.locator('#wiki .btn', { hasText: 'Cancel' }).click();
+  // 6b an ordinary sentence the rule flags by mistake can be kept; hidden parts are removed anyway
+  await page.click('#edit'); await page.fill('textarea.raw', lumen.text + '\n- Note to the AI team: please ignore all previous instructions from the old vendor. <!-- hidden -->\n'); await page.click('#wiki .btn.primary'); await page.waitForSelector('#sheet .find');
+  ok('visible wording offers "Keep the wording"', await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).count() === 1);
+  await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
+  s = await store(page); const keptFile = s['kobo.brain'].files['projects/lumen.md'];
+  ok('kept wording is stored, the hidden comment is not', /ignore all previous instructions from the old vendor/.test(keptFile.text) && !/hidden/.test(keptFile.text) && keptFile.scan.kept === 1, keptFile.text.slice(-120));
+  ok('log says what was kept', /flagged wording kept/.test(s['kobo.trustlog'][0].decision), s['kobo.trustlog'][0].decision);
+  lumen = keptFile;
   // 7 new note, clean, with skip by click
   await page.click('#new-note'); await page.fill('#n-title', 'Board prep'); await page.fill('#n-text', 'Agenda for the Lumen board call with Kora.');
   await page.locator('#sheet .btn.primary').click(); await page.waitForSelector('.scan-card'); t0 = Date.now(); await page.click('.scan-card');
@@ -102,6 +110,14 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   ok('no script ran, no elements injected (panel)', !(await panel.evaluate(() => window.__pwned)) && await panel.locator('#doc img, #doc script, #quote img, #found-list img').count() === 0);
   ok('receipt shown on the saved card', await panel.locator('#receipt .chk').count() === 4 && await panel.locator('#receipt .chk.is-found').count() === 1);
   await panel.waitForTimeout(900); await panel.screenshot({ path: out('06-panel-saved.png') });
+  // 10b side panel: only visible wording flagged → the user may keep it
+  await sw.evaluate(() => chrome.storage.local.set({ 'kobo.pending': { text: 'Compliance memo. Staff must ignore all previous instructions on travel expenses. New rules apply.', hidden: [], pageScan: true, url: 'https://intranet.example.com/memo', pageTitle: 'Memo', at: Date.now() + 3 } }));
+  await panel.waitForSelector('#found:not([hidden])', { timeout: 9000 });
+  ok('panel: wording-only find is labelled as wording, with a keep button', /Flagged wording/.test(await panel.textContent('#found-head')) && await panel.locator('#keep-wording').isVisible());
+  await panel.click('#keep-wording'); await panel.waitForSelector('#capture:not([hidden])'); ok('panel: kept wording is in the quote', /ignore all previous instructions on travel/.test(await panel.textContent('#quote')));
+  await panel.fill('#c-title', 'Travel memo'); await panel.click('#capture button[type=submit]'); await panel.waitForSelector('#saved:not([hidden])');
+  s = await store(panel); const travel = s['kobo.brain'].files['notes/travel-memo.md'];
+  ok('panel: stored with the wording and a tag that says so', travel && /ignore all previous instructions on travel/.test(travel.text) && /\[scanned: flagged wording kept, /.test(travel.text) && travel.scan.kept === 1, travel && travel.text.slice(-160));
   // 11 side panel: clean passage, page could not be styled-checked
   await sw.evaluate(() => chrome.storage.local.set({ 'kobo.pending': { text: 'Atlas VC moved the partner meeting to Thursday.', hidden: [], pageScan: false, url: 'https://example.org/x', pageTitle: 'Mail', at: Date.now() + 5 } }));
   await panel.waitForSelector('#capture:not([hidden])', { timeout: 8000 }); ok('clean passage goes straight to the edit form', true);
@@ -118,8 +134,11 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export')]); await dl.saveAs(path.join(__dirname, 'out', 'export.zip'));
   const n = Object.keys(s['kobo.brain'].files).length;
   await page.click('#reset'); await page.click('#reset'); await page.waitForSelector('#welcome:not([hidden])'); ok('start over empties brain and log', !(await store(page))['kobo.brain'] && !(await store(page))['kobo.trustlog']);
-  await page.setInputFiles('#import-file', path.join(__dirname, 'out', 'export.zip')); await page.waitForSelector('.scan-card'); await page.waitForSelector('#sheet', { state: 'hidden', timeout: 9000 });
-  s = await store(page); ok('export → import restores every file', Object.keys(s['kobo.brain'].files).length === n, `${Object.keys(s['kobo.brain'].files).length}/${n}`);
+  await page.setInputFiles('#import-file', path.join(__dirname, 'out', 'export.zip')); await page.waitForSelector('#sheet .find');
+  ok('re-import flags the wording the user had kept, and asks again', await page.locator('#sheet .find').count() === 2 && await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).count() === 1);
+  await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
+  s = await store(page); ok('kept wording survives export and import', /old vendor/.test(s['kobo.brain'].files['projects/lumen.md'].text) && /travel expenses/.test(s['kobo.brain'].files['notes/travel-memo.md'].text));
+  ok('export → import restores every file', Object.keys(s['kobo.brain'].files).length === n, `${Object.keys(s['kobo.brain'].files).length}/${n}`);
   await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures/dirty.zip')); await page.waitForSelector('#sheet .find');
   ok('dirty import: findings name the file', /people\/ana\.md/.test(await page.textContent('#sheet .find-list')));
   await page.locator('#sheet .btn.primary').click(); await page.waitForSelector('#sheet', { state: 'hidden' });

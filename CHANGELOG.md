@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.1 — 2026-11-24
+
+Changed after the first combined test run
+- Wording that reads like an instruction to an AI is no longer removed without a choice. It is shown, and the user can keep it ("Keep the wording"). Hidden text is still always removed. Reason: on a list of 30 ordinary business sentences the first rule set removed 6.
+- Wording rules rewritten: fewer false alarms, more phrasings, French, Spanish, Polish and Italian "ignore previous instructions", spaced-out letters and digits for letters.
+- Page scanner also catches: closed `<details>`, `transform: scale(0)`, `filter: opacity(0)`, `clip-path: circle(0)`. Text drawn only by a text shadow is no longer flagged.
+- Above 60 files the graph shows names on hover only.
+- Folder report: "Add, keeping flagged wording".
+
+Measured (see tests/corpus)
+- 24 normally visible passages on 8 realistic pages: none flagged.
+- 14 hiding techniques: 10 caught, 4 not (5px font, text covered by another element, white text on a background image, stacked letters).
+- Wording, list used for tuning: 28 of 30 flagged, 0 of 30 ordinary sentences flagged.
+- Wording, second list not used for tuning: 12 of 20 flagged, 1 of 20 ordinary sentences flagged. This is the number to quote.
+
 ## 0.2.0 — 2026-11-23
 
 Added

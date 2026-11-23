@@ -2,7 +2,7 @@
 
 A company brain you own: linked Markdown files, shown as a graph and as a wiki. Everything that goes in is scanned for hidden text first. It runs in the browser. There is no server, no account and no AI model in it.
 
-Status: 0.2.0, test build. Not published. Not for distribution without Rafael's OK.
+Status: 0.2.1, test build. Not published. Not for distribution without Rafael's OK.
 
 ## What it does
 
@@ -36,6 +36,8 @@ Permissions: `storage`, `unlimitedStorage`, `contextMenus`, `sidePanel`, `active
 | Invisible characters: zero-width, direction overrides, tag characters (decoded and shown) | All text |
 | Hidden HTML and comments | All text |
 | Wording addressed to an AI ("ignore previous instructions", "you are now…", English and German) | All text |
+
+Measured on our own test pages and sentences (not on real attacks): no false alarm on 24 visible passages from 8 realistic pages; 10 of 14 hiding techniques caught; the wording rules flag 12 of 20 injection phrasings they were not tuned on and 1 of 20 ordinary sentences. Because the wording rules can be wrong, the user may keep flagged wording; hidden text is always removed.
 
 It is a list of known tricks. New wording, text inside images, text over background images, CSS classes in saved `.html` files and PDF are not covered. The UI says "scanned", never "safe".
 
@@ -72,5 +74,9 @@ npm test
 - `test:page`: page scanner against a prepared page with 11 hiding techniques and 8 visible controls.
 - `test:handover`: right-click handler → script in the page → side panel → stored file.
 - `test:e2e`: 74 checks through the UI in a real Chromium.
+
+- `test:corpus`: false alarms on realistic pages, evasion techniques, wording lists.
+- `test:day`: a simulated tester day through the real save handler, then growth to the 200-file limit.
+- `test:roundtrip <path to Kobo-Agent>`: extension → export → folder → connector over MCP → import.
 
 Not covered by tests: the native right-click menu and the docked side panel in a user's own Chrome, the system folder dialog, macOS.

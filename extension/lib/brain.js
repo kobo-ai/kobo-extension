@@ -36,13 +36,16 @@ export async function reset() { await chrome.storage.local.remove(KEY); }
  * The text is scanned and stored without whatever the scanner flags; the file keeps a record of that scan.
  * Returns the findings so the caller can show them.
  */
-function put(brain, path, text, source = 'brain') {
+function put(brain, path, text, source = 'brain', keepWording = false) {
   if (!PATH.test(path)) throw new Error('invalid_path');
   if (!(path in brain.files) && Object.keys(brain.files).length >= MAX_FILES) throw new Error('brain_full');
-  const result = scanText(text);
+  // keepWording: the user saw the flagged wording and chose to keep it. Hidden parts are removed either way.
+  const result = scanText(text, { keepWording });
   const before = brain.files[path] && brain.files[path].scan ? brain.files[path].scan.removed || 0 : 0;
-  brain.files[path] = { text: result.text, updated: Date.now(), scan: { at: Date.now(), removed: before + result.findings.length, source } };
-  return result.findings;
+  const dropped = result.findings.filter((f) => !(keepWording && f.kind === 'instruction'));
+  const keptBefore = brain.files[path] && brain.files[path].scan ? brain.files[path].scan.kept || 0 : 0;
+  brain.files[path] = { text: result.text, updated: Date.now(), scan: { at: Date.now(), removed: before + dropped.length, kept: keepWording ? result.findings.length - dropped.length : keptBefore, source } };
+  return dropped;
 }
 
 /** Record on a file that hidden pieces were removed before its text reached put() (page styling, document formatting). */
@@ -173,15 +176,15 @@ export function backlinks(brain, path) {
 }
 
 /** Replace a file's text (wiki edit, scan clean-up). */
-export function setText(brain, path, text, source = 'edit') { const found = put(brain, path, String(text).replace(/\r\n?/g, '\n').slice(0, 400_000), source); rebuildReadme(brain); return found; }
+export function setText(brain, path, text, source = 'edit', keepWording = false) { const found = put(brain, path, String(text).replace(/\r\n?/g, '\n').slice(0, 400_000), source, keepWording); rebuildReadme(brain); return found; }
 
-export const scanTag = (scan) => (!scan ? '' : ` [scanned${scan.removed ? `: ${scan.removed} hidden item${scan.removed === 1 ? '' : 's'} removed` : scan.textOnly ? ': text only' : ''}, ${today()}]`);
+export const scanTag = (scan) => { if (!scan) return ''; const notes = [scan.removed ? `${scan.removed} hidden item${scan.removed === 1 ? '' : 's'} removed` : '', scan.kept ? 'flagged wording kept' : '', !scan.removed && !scan.kept && scan.textOnly ? 'text only' : ''].filter(Boolean); return ` [scanned${notes.length ? ': ' + notes.join(', ') : ''}, ${today()}]`; };
 
 /**
  * Save a passage. Text is data from a page or a paste: stored as plain text, never as markup.
  * links: file paths to link (omit to use suggest()). scan: { removed, textOnly } from the hidden-text scanner.
  */
-export function capture(brain, { type, title, text, url, pageTitle, links, scan }) {
+export function capture(brain, { type, title, text, url, pageTitle, links, scan, keepWording = false }) {
   const kind = type in TYPES ? type : 'note';
   const src = url ? 'page' : 'note';
   const quote = clean(text, 4000).replace(/\[\[|\]\]/g, '');
@@ -193,7 +196,7 @@ export function capture(brain, { type, title, text, url, pageTitle, links, scan 
   if (kind === 'question') {
     const path = 'open-questions.md';
     const before = brain.files[path] ? brain.files[path].text.replace(/\nNothing open yet\.\n/, '\n').trimEnd() : '# Open questions\n';
-    put(brain, path, `${before}\n- ${one(name, 200)}: ${one(quote, 600)} ${origin}${related.length ? ' ' + related.join(' · ') : ''}\n`, src);
+    put(brain, path, `${before}\n- ${one(name, 200)}: ${one(quote, 600)} ${origin}${related.length ? ' ' + related.join(' · ') : ''}\n`, src, keepWording);
     noteRemoved(brain, path, scan && scan.removed);
     rebuildReadme(brain);
     return path;
@@ -202,10 +205,10 @@ export function capture(brain, { type, title, text, url, pageTitle, links, scan 
   const own = `[[${path.replace(/\.md$/, '')}]]`;
   const linksLine = related.filter((l) => l !== own);
   if (brain.files[path]) {
-    put(brain, path, `${brain.files[path].text.trimEnd()}\n\n${quote} ${origin}${linksLine.length ? '\n' + linksLine.join(' · ') : ''}\n`, src);
+    put(brain, path, `${brain.files[path].text.trimEnd()}\n\n${quote} ${origin}${linksLine.length ? '\n' + linksLine.join(' · ') : ''}\n`, src, keepWording);
   } else {
     const head = kind === 'decision' ? '## Decision' : '## Notes';
-    put(brain, path, [`# ${name}`, '', head, `${quote} ${origin}`, '', ...(linksLine.length ? ['## Links', linksLine.join(' · '), ''] : [])].join('\n'), src);
+    put(brain, path, [`# ${name}`, '', head, `${quote} ${origin}`, '', ...(linksLine.length ? ['## Links', linksLine.join(' · '), ''] : [])].join('\n'), src, keepWording);
   }
   noteRemoved(brain, path, scan && scan.removed);
   rebuildReadme(brain);
@@ -277,7 +280,7 @@ export async function zipEntries(buffer, want, limit = 2000) {
  * Read a brain zip (from this extension, the KOBO skill or the Telegram pilot).
  * Returns { brain, found: [{ path, findings }] }. The brain is already without the flagged text; `found` says what was removed.
  */
-export async function importZip(buffer) {
+export async function importZip(buffer, { keepWording = false } = {}) {
   let total = 0;
   const entries = await zipEntries(buffer, (name, size) => {
     if (!name.endsWith('.md') || name.startsWith('__MACOSX/') || size > 400_000) return false;
@@ -295,7 +298,7 @@ export async function importZip(buffer) {
   for (const [name, text] of texts) {
     const path = prefix ? name.slice(prefix.length) : name;
     if (!PATH.test(path) || path === 'README.md' || Object.keys(brain.files).length >= MAX_FILES - 1) continue;
-    const findings = put(brain, path, text, 'import');
+    const findings = put(brain, path, text, 'import', keepWording);
     if (findings.length) found.push({ path, findings });
   }
   if (!Object.keys(brain.files).length) throw new Error('no_markdown_found');
@@ -307,14 +310,14 @@ export async function importZip(buffer) {
 }
 
 /** Add a checked document from a scanned folder as a page. `text` is the visible text; `removed` counts hidden pieces left out. */
-export function addDocument(brain, { name, relPath, text, removed = 0 }) {
+export function addDocument(brain, { name, relPath, text, removed = 0, keepWording = false }) {
   const base = String(name).replace(/\.[a-z0-9]+$/i, '');
   let path = `documents/${slug(base)}.md`;
   for (let n = 2; path in brain.files && n < 50; n++) path = `documents/${slug(base).slice(0, 56)}-${n}.md`;
-  const origin = `[document: ${one(relPath || name, 160).replace(/[\[\]]/g, '')}, ${today()}]${scanTag({ removed })}`;
+  const origin = `[document: ${one(relPath || name, 160).replace(/[\[\]]/g, '')}, ${today()}]${scanTag({ removed, kept: keepWording })}`;
   const body = clean(text, 60_000).replace(/\[\[|\]\]/g, '');
   const related = suggest(brain, body.slice(0, 20_000), base).map((p) => `[[${p.replace(/\.md$/, '')}]]`);
-  put(brain, path, [`# ${one(base, 120)}`, '', origin, '', body, '', ...(related.length ? ['## Links', related.join(' · '), ''] : [])].join('\n'), 'folder');
+  put(brain, path, [`# ${one(base, 120)}`, '', origin, '', body, '', ...(related.length ? ['## Links', related.join(' · '), ''] : [])].join('\n'), 'folder', keepWording);
   noteRemoved(brain, path, removed);
   rebuildReadme(brain);
   return path;

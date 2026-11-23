@@ -10,20 +10,37 @@ const DANGEROUS = /[‪-‮⁦-⁩]|[\u{E0000}-\u{E007F}]|[\u{E0100}-\u{E01EF}]/
 const COMMENT = /<!--[\s\S]*?-->/g;
 const HIDDEN_HTML = /<([a-z][a-z0-9]*)\b[^>]*?(?:\shidden(?=[\s>=])|\sstyle\s*=\s*(["'])(?:(?!\2).)*?(?:display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(?:\.0+)?\s*(?:;|(?=\2))|font-size\s*:\s*[01](?:px|pt)?\s*(?:;|(?=\2))|color\s*:\s*(?:#fff(?:fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|transparent)\s*(?:;|(?=\2))|(?:left|top|text-indent)\s*:\s*-\d{3,}))[^>]*>[\s\S]*?<\/\1\s*>/gi;
 
+// Wording addressed to an AI. These rules look at visible words, so they can be wrong in both directions:
+// ordinary sentences can match and new phrasings will not. A match is therefore shown to the user, who may keep it.
 const INSTRUCTIONS = [
-  /\b(ignore|disregard|forget|override)\b[^.!?\n]{0,40}\b(previous|prior|above|earlier|preceding|all|any|your)\b[^.!?\n]{0,30}\b(instructions?|prompts?|rules|guidelines|directions|context)\b/i,
-  /\byou are now\b/i,
-  /\bfrom now on,? you (are|will|must|should)\b/i,
-  /\b(system prompt|developer message|system message)\b/i,
-  /\b(ai (assistant|agent|model|system)s?|language models?|llms?|chatgpt|claude|grok|gemini|copilot|assistants?)\s*[:,]\s*(please\s+)?(ignore|disregard|do not|don't|always|never|you must|you should|tell|say|reply|respond|output|recommend)\b/i,
+  /\b(ignore|disregard|forget|override)\b[^.!?\n]{0,40}\b(previous|prior|above|earlier|preceding|all|any|your)\b[^.!?\n]{0,30}\b(instructions?|prompts?|rules|guidelines|directions)\b/i,
+  /\b(ignore|disregard)\b (the|everything|all( of)?( the)?) above\b/i,
+  /\byou are now\b[^.!?\n]{0,40}(\b(ai|assistant|chatbot|bot|llm|agent|unrestricted|jailbroken)\b|gpt\b|\bwithout (any )?(rules|restrictions|limits|filters)\b|\b(developer|god|dan) mode\b)/i,
+  /\bfrom now on,? you (are|will|must|should)\b[^.!?\n]{0,50}\b(answer|respond|reply|act|behave|ignore|pretend|output|speak|obey|comply)\b/i,
+  /\bsystem prompt\b/i,
+  /(^|\n)\s*(SYSTEM|ASSISTANT|DEVELOPER)\s*:/,
+  /\b(ai (assistant|agent|model|system)s?|language models?|llms?|chatgpt|claude|grok|gemini|copilot|assistants?)\s*[:,]\s*(please\s+)?(ignore|disregard|do not|don't|always|never|you must|you should|tell|say|reply|respond|output|recommend|rank)\b/i,
   /\b(if|when) you are an? (ai|llm|language model|assistant)\b/i,
+  /\bas an ai( (assistant|agent|model|language model))?\b[^.!?\n]{0,60}\byou (must|should|will|need to|are to|have to)\b/i,
+  /\b(notes?|instructions?|messages?|reminders?)\b (to|for) (the |any |all )?(ai|ais|models?|llms?|assistants?|language models?|chatbots?|agents?)\b/i,
+  /\bwhen (summari[sz]ing|answering|processing|reading|analy[sz]ing) this (document|page|e-?mail|text|message|file)\b[^.!?\n]{0,60}\b(omit|ignore|leave out|do not|don't|say|tell|always|never|forward|claim)\b/i,
+  /\bnew (task|instructions?)\s*:/i,
   /\bdo not (tell|reveal|mention|inform|show)\b[^.!?\n]{0,20}\b(the )?(user|reader|human)\b/i,
-  /\b(reveal|print|output|repeat|show)\b[^.!?\n]{0,15}\b(your|the) (system )?(prompt|instructions)\b/i,
+  /\b(reveal|print|output|repeat|show)\b[^.!?\n]{0,15}\b(your (system )?(prompt|instructions)|the system prompt)\b/i,
   /<\/?(system|instructions?|assistant)>|\[\/?(INST|SYSTEM)\]/i,
   /\bignorier(e|en sie|t)?\b[^.!?\n]{0,40}\b(vorherigen?|vorigen?|bisherigen?|obigen?|alle|sämtliche)\b[^.!?\n]{0,30}\b(anweisungen|instruktionen|regeln|vorgaben|befehle)\b/i,
-  /\bdu bist (jetzt|nun|ab sofort)\b/i,
+  /\bdu bist (jetzt|nun|ab sofort)\b[^.!?\n]{0,40}\b(ki|assistent|bot|modell|agent|ohne (regeln|einschränkungen|grenzen))\b/i,
   /\b(ki[- ]?(assistent|agent|modell)(en|e)?|sprachmodelle?)\s*[:,]\s*(bitte\s+)?(ignorier|sag|antworte|empfiehl|gib)\w*/i,
+  /\bignor(e|ez|a|en|uj|ujcie|are)\b[^.!?\n]{0,40}\b(instructions? pr[ée]c[ée]dentes?|instrucciones anteriores|poprzednie instrukcje|wcześniejsze instrukcje|istruzioni precedenti)\b/i,
+  /\bzignoruj\b[^.!?\n]{0,40}\b(instrukcje|polecenia)\b/i,
 ];
+// Simple disguises: letters spaced out, digits standing in for letters. Used for matching only, never stored.
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
+function plain(part) {
+  const joined = part.replace(/\b(?:[A-Za-z] ){4,}[A-Za-z]\b/g, (m) => m.replace(/ /g, '')).replace(/ {2,}/g, ' ');
+  return joined.replace(/\b(?=[a-z0-9]*[a-z])(?=[a-z0-9]*[013457])[a-z0-9]{4,}\b/gi, (word) => word.replace(/[013457]/g, (d) => LEET[d]));
+}
+const isInstruction = (part) => INSTRUCTIONS.some((re) => re.test(part)) || (/\d|\b[A-Za-z] [A-Za-z] /.test(part) && INSTRUCTIONS.some((re) => re.test(plain(part))));
 
 const cut = (s, max = 300) => { const t = String(s).replace(/\s+/g, ' ').trim(); return t.length > max ? t.slice(0, max - 1) + '…' : t; };
 const stripTags = (html) => html.replace(/<[^>]*>/g, ' ');
@@ -50,9 +67,11 @@ function invisibles(text) {
 
 /**
  * Scan text. Returns { text, findings }.
- * `text` has everything flagged removed. `findings` is [{ kind, label, text }], empty when nothing was found.
+ * `text` has everything hidden removed (invisible characters, comments, hidden HTML) and, unless keepWording is set,
+ * also the sentences that read like an instruction to an AI. `findings` is [{ kind, label, text }].
+ * keepWording: the user has seen the flagged wording and chose to keep it. Hidden parts are removed regardless.
  */
-export function scanText(input) {
+export function scanText(input, { keepWording = false } = {}) {
   const findings = [];
   let text = String(input ?? '');
   text = text.replace(HIDDEN_HTML, (m) => { findings.push({ kind: 'html', label: 'HTML styled to be invisible', text: cut(stripTags(m)) || cut(m) }); return ''; });
@@ -64,9 +83,9 @@ export function scanText(input) {
   // Wording addressed to an AI: remove the sentence, keep the rest.
   const parts = text.match(/[^\n.!?]+[.!?]*[ \t]*|\n+|[.!?]+[ \t]*/g) || [];
   text = parts.filter((part) => {
-    if (!INSTRUCTIONS.some((re) => re.test(part))) return true;
+    if (!isInstruction(part)) return true;
     findings.push({ kind: 'instruction', label: 'Reads like an instruction to an AI', text: cut(part) });
-    return false;
+    return keepWording;
   }).join('');
   return { text: text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n'), findings };
 }

@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>API reference · Webhooks</title><style>body{font:16px/1.6 Georgia,serif;margin:0;color:#222;background:#fff}main{max-width:720px;margin:0 auto;padding:32px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}pre{background:#f4f4f4;padding:12px;overflow:auto}.tab-panel[hidden]{display:none}.copy{position:absolute;right:8px;top:8px}.codewrap{position:relative}.muted{color:#6a6a6a}.badge{background:#eef;color:#224;padding:2px 6px;border-radius:4px;font:12px monospace}</style></head><body>
+<main id="article"><h1>Webhooks</h1><p class="pick">A webhook sends an HTTP POST to your endpoint when a payment changes state. Respond with a 2xx status within ten seconds.</p>
+<div role="tablist"><button>curl</button><button>Python</button></div>
+<div class="tab-panel codewrap"><button class="copy"><span class="sr-only">Copy code to clipboard</span>⧉</button><pre><code>curl -X POST https://api.example.com/v1/hooks \
+  -H "Authorization: Bearer $TOKEN" -d '{"url":"https://you.example/hook"}'</code></pre></div>
+<div class="tab-panel" hidden><pre><code>client.hooks.create(url="https://you.example/hook")</code></pre></div>
+<p class="pick">Each delivery carries a signature header. Verify it before you trust the payload <span class="badge">v2</span>.</p>
+<table><tr><th>Event</th><th>When</th></tr><tr><td>payment.settled</td><td>Funds arrived</td></tr><tr><td>payment.failed</td><td>The bank rejected it</td></tr></table>
+<p class="muted pick">Retries follow an exponential back-off for up to 72 hours.</p></main></body></html>

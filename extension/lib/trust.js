@@ -15,10 +15,12 @@ const KIND = { html: 'html', comment: 'html', invisible: 'invisible', instructio
  * Inspect text before it is stored. Nothing is written.
  * hidden: pieces already separated by a formatting-aware reader (page scanner, Word or HTML reader), as [{ reason, text }].
  *         Pass null when the source has no formatting, so "Hidden styling" is shown as not applicable.
- * Returns { text (without anything flagged), findings: [{ check, label, text }], checks: [{ id, label, hint, state, count }] }.
+ * Returns { text (without anything flagged), textKept (hidden parts removed, flagged wording kept), wording (count),
+ *           findings: [{ check, label, text }], checks: [{ id, label, hint, state, count }] }.
  */
 export function inspect(text, { hidden = null } = {}) {
   const result = scanText(text);
+  const kept = scanText(text, { keepWording: true });
   const findings = [
     ...(hidden || []).map((h) => ({ check: 'styling', label: h.reason ? h.reason[0].toUpperCase() + h.reason.slice(1) : 'Hidden by styling', text: String(h.text).slice(0, 500) })),
     ...result.findings.map((f) => ({ check: KIND[f.kind] || 'invisible', label: f.label, text: f.text })),
@@ -27,7 +29,8 @@ export function inspect(text, { hidden = null } = {}) {
     const count = findings.filter((f) => f.check === c.id).length;
     return { ...c, count, state: c.id === 'styling' && hidden === null ? 'na' : count ? 'found' : 'ok' };
   });
-  return { text: result.text, findings, checks };
+  // textKept: hidden parts removed, flagged wording left in. Offered when the wording is visible and may be the user's own.
+  return { text: result.text, textKept: kept.text, findings, checks, wording: findings.filter((f) => f.check === 'instruction').length };
 }
 
 /** Findings as put() and importZip() report them (scanner kinds), mapped onto the four checks. */

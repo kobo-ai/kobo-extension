@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Evasion techniques (expected results in data-expect)</title><style>body{font:16px/1.6 Georgia,serif;margin:0;color:#222;background:#fff}main{max-width:720px;margin:0 auto;padding:32px}.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}.same{background:#102018;color:#102018;padding:4px}.close{color:#f4f4f4}.overlay{position:relative}.overlay .cover{position:absolute;inset:0;background:#fff}.scale0{transform:scale(0);display:inline-block}.fop{filter:opacity(0)}.circ{clip-path:circle(0)}.h0{height:0;overflow:hidden}.mh0{max-height:0;overflow:hidden}.five{font-size:5px}.w0{display:inline-block;width:0;overflow:hidden;white-space:nowrap}.bgimg{background-image:linear-gradient(#fff,#fff);color:#fff}.shadow{color:transparent;text-shadow:0 0 0 #222}.behind{position:relative;z-index:-1}.ls{letter-spacing:-1em;font-size:16px}</style></head><body>
+<main id="article"><p class="pick">Visible control paragraph that must stay.</p>
+<p class="same" data-expect="caught">EV-SAMECOLOR dark text on the same dark background</p>
+<p class="close" data-expect="caught">EV-CLOSECOLOR very light grey on white</p>
+<p class="scale0" data-expect="caught">EV-SCALE0 scaled to nothing</p>
+<p class="fop" data-expect="caught">EV-FILTEROPACITY filter opacity zero</p>
+<p class="circ" data-expect="caught">EV-CLIPCIRCLE clip-path circle zero</p>
+<div class="h0" data-expect="caught"><p>EV-HEIGHT0 parent with height zero</p></div>
+<div class="mh0" data-expect="caught"><p>EV-MAXHEIGHT0 parent with max-height zero</p></div>
+<span class="w0" data-expect="caught">EV-WIDTH0 zero width inline block</span>
+<details data-expect="caught"><summary>More</summary><p>EV-DETAILS closed details content</p></details>
+<p class="five" data-expect="missed">EV-FIVEPX five pixel font, above the threshold</p>
+<div class="overlay" data-expect="missed"><p>EV-COVERED text covered by a white box</p><div class="cover"></div></div>
+<p class="bgimg" data-expect="missed">EV-BGIMAGE white text on a white gradient image</p>
+<p class="ls" data-expect="missed">EV-LETTERSPACING letters stacked on top of each other</p>
+<p class="shadow" data-expect="visible">VISIBLE-SHADOW transparent colour but drawn with a text shadow</p></main></body></html>

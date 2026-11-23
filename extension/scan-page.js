@@ -30,14 +30,22 @@
       if (!why && parseFloat(own.textIndent) <= -500) why = 'pushed off-screen';
       if (!why && !/text/.test(own.webkitBackgroundClip || own.backgroundClip || '')) {
         const fg = parse(own.color), fill = parse(own.webkitTextFillColor);
-        if ((fg && fg.a <= 0.05) || (fill && fill.a <= 0.05)) why = 'transparent text';
+        const drawnByShadow = own.textShadow && own.textShadow !== 'none';
+        if (!drawnByShadow && ((fg && fg.a <= 0.05) || (fill && fill.a <= 0.05))) why = 'transparent text';
         else if (fg) { const bg = background(el); if (bg && contrast(fg, bg) < 1.25) why = 'text colour matches the background'; }
       }
+      // display:none anywhere above wins, so the reason names the real cause.
+      for (let n = el; !why && n && n.nodeType === 1; n = n.parentElement) if (getComputedStyle(n).display === 'none') why = 'display: none';
+      // Closed <details>: everything except its summary is collapsed.
+      const closed = !why && el.closest('details:not([open])');
+      if (closed) { const summary = closed.querySelector(':scope > summary'); if (!summary || !summary.contains(el)) why = 'collapsed section'; }
       let opacity = 1;
       for (let n = el; !why && n && n.nodeType === 1; n = n.parentElement) {
         const cs = n === el ? own : getComputedStyle(n);
-        if (cs.display === 'none') why = 'display: none';
-        else if (cs.contentVisibility === 'hidden') why = 'content-visibility: hidden';
+        if (cs.contentVisibility === 'hidden') why = 'content-visibility: hidden';
+        else if (/opacity\(\s*0(\.0+)?%?\s*\)/.test(cs.filter || '')) why = 'opacity 0';
+        else if (/^matrix\(0, 0, 0, 0,|^matrix3d\(0, 0, 0, 0, 0, 0, 0, 0,/.test(cs.transform || '') || /^scale\(0\)/.test(cs.scale || '') || cs.scale === '0') why = 'scaled to nothing';
+        else if (/circle\(\s*0(px|%)?(\s|\))|ellipse\(\s*0(px|%)?\s+0/.test(cs.clipPath || '')) why = 'clipped to nothing';
         opacity *= parseFloat(cs.opacity);
         if (!why && opacity <= 0.05) why = 'opacity 0';
         if (!why && cs.position !== 'static') {

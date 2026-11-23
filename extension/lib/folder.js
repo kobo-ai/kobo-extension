@@ -121,6 +121,7 @@ export async function scanFolder(entries, onProgress = () => {}) {
       else ({ text, hidden } = await readDocx(await file.arrayBuffer()));
       item.inspection = inspect(text, { hidden });
       item.text = item.inspection.text.slice(0, 60_000);
+      item.textKept = item.inspection.textKept.slice(0, 60_000);
       item.status = item.inspection.findings.length ? 'flagged' : 'clean';
     } catch (error) { item.status = 'unreadable'; }
     if (i % 10 === 0) { onProgress(i + 1, entries.length); await new Promise((r) => setTimeout(r, 0)); }
