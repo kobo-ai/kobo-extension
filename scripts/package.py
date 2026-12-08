@@ -1,4 +1,5 @@
 """Build the folder connector, the snapshot template, and the Chrome ZIP."""
+import argparse
 import json
 import os
 import re
@@ -6,6 +7,9 @@ from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--drive-pilot', action='store_true', help='Build for the registered KOBO test client.')
+args = parser.parse_args()
 OUT = ROOT / 'dist'
 OUT.mkdir(exist_ok=True)
 extension = ROOT / 'extension'
@@ -41,16 +45,22 @@ pack_connector(template, manifest, 'snapshot.py')
 # build does not request Google identity, alarm, or Google API host permissions.
 chrome_manifest = json.loads((extension / 'manifest.json').read_text())
 client_id = os.environ.get('KOBO_GOOGLE_CLIENT_ID')
+public_key = os.environ.get('KOBO_EXTENSION_PUBLIC_KEY')
+if args.drive_pilot:
+    pilot = json.loads((ROOT / 'scripts' / 'drive-pilot.json').read_text())
+    client_id = pilot['client_id']
+    public_key = pilot['key']
 if client_id:
     if not re.fullmatch(r'[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com', client_id):
         raise SystemExit('Expected the public client ID of a Chrome Extension OAuth client.')
     chrome_manifest['oauth2'] = {'client_id': client_id, 'scopes': ['https://www.googleapis.com/auth/drive.file']}
     chrome_manifest['permissions'] += ['identity', 'alarms']
     chrome_manifest['optional_host_permissions'] = ['https://www.googleapis.com/*']
-    if os.environ.get('KOBO_EXTENSION_PUBLIC_KEY'):
-        chrome_manifest['key'] = os.environ['KOBO_EXTENSION_PUBLIC_KEY']
+    if public_key:
+        chrome_manifest['key'] = public_key
 
-with ZipFile(OUT / 'kobo-extension.zip', 'w', ZIP_DEFLATED) as archive:
+chrome_zip = OUT / ('kobo-drive-pilot.zip' if args.drive_pilot else 'kobo-extension.zip')
+with ZipFile(chrome_zip, 'w', ZIP_DEFLATED) as archive:
     for file in sorted(extension.rglob('*')):
         if file.is_file() and not any(part.startswith('.') for part in file.relative_to(extension).parts):
             name = 'kobo-extension/' + file.relative_to(extension).as_posix()

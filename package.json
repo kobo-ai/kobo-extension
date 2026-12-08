@@ -14,7 +14,8 @@
     "test": "npm run test:scan && npm run test:page && npm run test:handover && npm run test:e2e && npm run test:corpus && npm run test:day && npm run test:feedback && npm run test:drive",
     "package": "python3 scripts/package.py",
     "test:feedback": "node tests/feedback.test.js",
-    "test:drive": "node tests/drive.test.js"
+    "test:drive": "node tests/drive.test.js",
+    "package:drive-pilot": "python3 scripts/package.py --drive-pilot"
   },
   "devDependencies": {
     "playwright": "^1.63.0"
