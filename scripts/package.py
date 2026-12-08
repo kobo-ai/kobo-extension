@@ -8,7 +8,9 @@ from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 ROOT = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('--drive-pilot', action='store_true', help='Build for the registered KOBO test client.')
+target = parser.add_mutually_exclusive_group()
+target.add_argument('--web-store', choices=['draft', 'release'], help='Create the first-upload ZIP or the Drive-enabled Store release.')
+target.add_argument('--drive-pilot', action='store_true', help='Build for the registered KOBO test client.')
 args = parser.parse_args()
 OUT = ROOT / 'dist'
 OUT.mkdir(exist_ok=True)
@@ -46,7 +48,17 @@ pack_connector(template, manifest, 'snapshot.py')
 chrome_manifest = json.loads((extension / 'manifest.json').read_text())
 client_id = os.environ.get('KOBO_GOOGLE_CLIENT_ID')
 public_key = os.environ.get('KOBO_EXTENSION_PUBLIC_KEY')
-if args.drive_pilot:
+if args.web_store == 'draft':
+    chrome_manifest['version'] = '0.0.0.1'
+    chrome_manifest['description'] = 'Save selected passages with source links, check for hidden text, and organize your notes in a local graph and wiki.'
+    client_id = None
+elif args.web_store == 'release':
+    pilot = json.loads((ROOT / 'scripts' / 'drive-pilot.json').read_text())
+    if not client_id or client_id == pilot['client_id']:
+        raise SystemExit('Set KOBO_GOOGLE_CLIENT_ID to the Chrome OAuth client registered to the Store item ID.')
+    # The Store assigns the signing identity. An unpacked pilot can have a different key.
+    public_key = None
+elif args.drive_pilot:
     pilot = json.loads((ROOT / 'scripts' / 'drive-pilot.json').read_text())
     client_id = pilot['client_id']
     public_key = pilot['key']
@@ -60,12 +72,19 @@ if client_id:
         chrome_manifest['key'] = public_key
 
 chrome_zip = OUT / ('kobo-drive-pilot.zip' if args.drive_pilot else 'kobo-extension.zip')
+if args.web_store:
+    chrome_zip = OUT / ('kobo-store-first-upload.zip' if args.web_store == 'draft' else 'kobo-store-release.zip')
 with ZipFile(chrome_zip, 'w', ZIP_DEFLATED) as archive:
     for file in sorted(extension.rglob('*')):
         if file.is_file() and not any(part.startswith('.') for part in file.relative_to(extension).parts):
-            name = 'kobo-extension/' + file.relative_to(extension).as_posix()
+            name = file.relative_to(extension).as_posix()
+            if args.web_store and name == 'INSTALL.txt':
+                continue
+            if not args.web_store:
+                name = 'kobo-extension/' + name
             if file == extension / 'manifest.json':
                 archive.writestr(name, json.dumps(chrome_manifest, indent=2))
             else:
                 archive.write(file, name)
+print(chrome_zip)
 print('Packaged Chrome with Google Drive sync.' if client_id else 'Packaged local-only Chrome. Set KOBO_GOOGLE_CLIENT_ID for Drive sync.')

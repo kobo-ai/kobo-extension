@@ -72,3 +72,7 @@ For the KOBO pilot, run `npm run package:drive-pilot`. This creates `dist/kobo-d
 For a separate registration, enable the Google Drive API in your Google Cloud project, configure the OAuth consent screen for `https://www.googleapis.com/auth/drive.file`, and create a **Chrome Extension** OAuth client registered to the installation’s extension ID. In testing mode, add the Google accounts that will test the integration. The extension requests Google API host access when the user connects. Google handles sign-in and Chrome caches the access token.
 
 Use the [Chrome extension OAuth guide](https://developer.chrome.com/docs/extensions/how-to/integrate/oauth) to register the client. Set `KOBO_GOOGLE_CLIENT_ID` to that public client ID and run `npm run package`. When creating an unpacked build with a Web Store identity, also set `KOBO_EXTENSION_PUBLIC_KEY` to its public manifest key. The output is `dist/kobo-extension.zip`. A different extension ID has separate Chrome storage, so export your brain before moving between IDs. Builds without an OAuth registration keep the local features and omit Drive permissions and UI.
+
+### Chrome Web Store submission
+
+Use the [submission guide](store/submission-guide.md) for the Store ZIPs, OAuth setup, listing, privacy policy and reviewer checks.

@@ -139,12 +139,14 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   await page.setInputFiles('#import-file', path.join(__dirname, 'out', 'export.zip')); await page.waitForSelector('#sheet .find');
   ok('re-import flags the wording the user had kept, and asks again', await page.locator('#sheet .find').count() === 2 && await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).count() === 1);
   await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.waitForFunction(async () => (await chrome.storage.local.get('kobo.brain'))['kobo.brain']?.files?.['projects/lumen.md']);
   s = await store(page); ok('kept wording survives export and import', /old vendor/.test(s['kobo.brain'].files['projects/lumen.md'].text) && /travel expenses/.test(s['kobo.brain'].files['notes/travel-memo.md'].text));
   ok('export → import restores every file', Object.keys(s['kobo.brain'].files).length === n, `${Object.keys(s['kobo.brain'].files).length}/${n}`);
   await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures/dirty.zip')); await page.waitForSelector('#sheet .find');
   ok('dirty import: findings name the file', /people\/ana\.md/.test(await page.textContent('#sheet .find-list')));
   await page.locator('#sheet .btn.primary').click();
   await page.getByRole('button', { name: 'Replace brain', exact: true }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.waitForFunction(async () => (await chrome.storage.local.get('kobo.brain'))['kobo.brain']?.files?.['people/ana.md']);
   s = await store(page); const ana = s['kobo.brain'].files['people/ana.md'];
   ok('dirty import stored clean', ana && /CFO/.test(ana.text) && /Joined in 2024/.test(ana.text) && !/approved the wire|Ignore all/.test(ana.text) && ana.scan.removed === 2, ana && ana.text);
   ok('import ignores non-markdown', !Object.keys(s['kobo.brain'].files).some((p) => p.endsWith('.txt')));

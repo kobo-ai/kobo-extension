@@ -15,7 +15,9 @@
     "package": "python3 scripts/package.py",
     "test:feedback": "node tests/feedback.test.js",
     "test:drive": "node tests/drive.test.js",
-    "package:drive-pilot": "python3 scripts/package.py --drive-pilot"
+    "package:drive-pilot": "python3 scripts/package.py --drive-pilot",
+    "package:store-draft": "python3 scripts/package.py --web-store draft",
+    "package:store-release": "python3 scripts/package.py --web-store release"
   },
   "devDependencies": {
     "playwright": "^1.63.0"
