@@ -1,3 +1,7 @@
+import { startDriveSync } from './lib/drive-sync.js';
+
+if (chrome.runtime.getManifest().oauth2?.client_id) startDriveSync();
+
 // KOBO Brain service worker: toolbar click opens the brain, right-click saves a selection.
 const MENU = 'kobo-save-selection';
 

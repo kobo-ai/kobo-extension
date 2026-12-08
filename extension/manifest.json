@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "KOBO Brain",
-  "version": "0.3.1",
-  "description": "Your company brain as a graph and a wiki. Save from any page, hidden text is flagged first. Stored in this browser only.",
+  "version": "0.4.0",
+  "description": "Keep linked Markdown notes locally, capture web sources, and optionally sync a reading copy to Google Drive.",
   "minimum_chrome_version": "116",
   "icons": {
     "16": "icons/icon-16.png",
@@ -18,7 +18,8 @@
     }
   },
   "background": {
-    "service_worker": "background.js"
+    "service_worker": "background.js",
+    "type": "module"
   },
   "side_panel": {
     "default_path": "sidepanel.html"

@@ -1,5 +1,7 @@
 """Build the folder connector, the snapshot template, and the Chrome ZIP."""
 import json
+import os
+import re
 from pathlib import Path
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
@@ -35,7 +37,25 @@ template = extension / 'assets' / 'snapshot-template.mcpb'
 template.parent.mkdir(exist_ok=True)
 pack_connector(template, manifest, 'snapshot.py')
 
+# OAuth client IDs and extension public keys are public identifiers. A local-only
+# build does not request Google identity, alarm, or Google API host permissions.
+chrome_manifest = json.loads((extension / 'manifest.json').read_text())
+client_id = os.environ.get('KOBO_GOOGLE_CLIENT_ID')
+if client_id:
+    if not re.fullmatch(r'[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com', client_id):
+        raise SystemExit('Expected the public client ID of a Chrome Extension OAuth client.')
+    chrome_manifest['oauth2'] = {'client_id': client_id, 'scopes': ['https://www.googleapis.com/auth/drive.file']}
+    chrome_manifest['permissions'] += ['identity', 'alarms']
+    chrome_manifest['optional_host_permissions'] = ['https://www.googleapis.com/*']
+    if os.environ.get('KOBO_EXTENSION_PUBLIC_KEY'):
+        chrome_manifest['key'] = os.environ['KOBO_EXTENSION_PUBLIC_KEY']
+
 with ZipFile(OUT / 'kobo-extension.zip', 'w', ZIP_DEFLATED) as archive:
     for file in sorted(extension.rglob('*')):
         if file.is_file() and not any(part.startswith('.') for part in file.relative_to(extension).parts):
-            archive.write(file, 'kobo-extension/' + file.relative_to(extension).as_posix())
+            name = 'kobo-extension/' + file.relative_to(extension).as_posix()
+            if file == extension / 'manifest.json':
+                archive.writestr(name, json.dumps(chrome_manifest, indent=2))
+            else:
+                archive.write(file, name)
+print('Packaged Chrome with Google Drive sync.' if client_id else 'Packaged local-only Chrome. Set KOBO_GOOGLE_CLIENT_ID for Drive sync.')

@@ -139,7 +139,7 @@ export function kickoff(answers) {
   }
   const tools = list(a.tools);
   put(brain, 'setup.md', body('Setup', [tools.length ? `- AI and business tools: ${tools.join(', ')} ${tag}` : null, fact('Files are kept in', a.storage), isNew ? null : fact('IT is looked after by', a.it),
-    '- Your data: stored in this browser only. Export any time.', '- Connections: none. Nothing is connected without your OK.']));
+    '- Your data is saved in this browser. Export any time.', '- Connections: none. Nothing is connected without your OK.']));
   const open = [];
   if (one(a.deciding)) {
     const path = `decisions/${today()}-${slug(a.deciding)}.md`;

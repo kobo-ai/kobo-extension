@@ -1,3 +1,4 @@
+import { setupDrive } from './lib/drive-ui.js';
 // KOBO Brain page: the same Markdown files as a graph (Brain), as readable pages (Wiki), and the scan record (Trust).
 import { claudeInstaller } from './lib/claude.js';
 import * as B from './lib/brain.js';
@@ -338,6 +339,7 @@ $('pause').addEventListener('click', () => { const on = $('pause').getAttribute(
 function setPaused(on) { $('pause').setAttribute('aria-pressed', String(on)); $('pause').textContent = on ? 'Resume motion' : 'Pause motion'; document.body.classList.toggle('motion-paused', on); graph.pause(on); pref.set('kobo.paused', on ? '1' : '0'); }
 $('new-note').addEventListener('click', () => newNote());
 $('export').addEventListener('click', () => download(B.exportZip(brain), 'kobo-brain.zip'));
+setupDrive($('drive'), $('drive-status'), $('sheet'));
 $('claude').addEventListener('click', () => {
   const count = paths().length;
   const status = el('p', { class: 'muted', role: 'status' });

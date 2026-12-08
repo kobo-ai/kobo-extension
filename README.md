@@ -16,6 +16,12 @@ Use **File under → New folder…** to create a category such as Customers. Tha
 
 Chrome keeps the brain and its scan history in the extension’s local storage for this profile. Capturing a selection uses a temporary active-tab grant. The Chrome extension has no backend or account. A pending selection is staged locally during review. Cancelling or discarding it removes that selection without adding an entry to the scan history. Completed scans can include excerpts in their local history.
 
+## Optional Google Drive sync
+
+In a Drive-enabled build, open **Google Drive sync → Connect Google Drive** and authorize Google. KOBO creates one native Google Doc named **KOBO Brain** from your saved pages. It groups notes by folder and preserves clickable web source URLs. **Open KOBO Brain in Google Drive** opens the same document after each update. Add it from Drive to a private Claude project once to read the current copy there.
+
+Edit in Chrome. The next sync replaces the document contents, including edits made directly in Google Docs or Claude. Offline changes stay in Chrome and retry while Chrome is running. **Saved to Drive** means Google acknowledged the upload. A brain that exceeds the document size limit stays local with a visible error. **Disconnect** or **Start over** stops updates and leaves the existing Doc in Drive. Reconnecting after disconnect creates a new copy. The local snapshot, Markdown ZIP and editable folder connector work independently.
+
 ## Backup and restore
 
 Choose **Export .zip** for a portable copy of the Markdown pages. Open it in an editor or restore it using **Import**. Import rebuilds the index, rechecks the text, and gives you a choice when it flags wording. Importing into a populated brain shows the file counts and lets you export the current brain before confirming replacement. The ZIP contains the pages and their written source tags. Scan history and browser preferences stay in your profile. The brain supports up to 200 files including its index.
@@ -57,3 +63,10 @@ desktop/.venv/bin/python tests/combined/desktop-install.py
 ```
 
 The browser harness runs in isolated Chromium profiles and invokes the capture handler on local test pages. The connector integration exercises MCP over stdio. The native Chrome menu gesture, system folder dialog, and installer UI in Claude Desktop require desktop acceptance testing.
+
+
+### Package a Drive-enabled Chrome build
+
+Enable the Google Drive API in the KOBO Google Cloud project, configure the OAuth consent screen for `https://www.googleapis.com/auth/drive.file`, and create a **Chrome Extension** OAuth client registered to the installation’s extension ID. In testing mode, add the Google accounts that will test the integration. The extension requests Google API host access when the user connects. Google handles sign-in and Chrome caches the access token.
+
+Use the [Chrome extension OAuth guide](https://developer.chrome.com/docs/extensions/how-to/integrate/oauth) to register the client. Set `KOBO_GOOGLE_CLIENT_ID` to that public client ID and run `npm run package`. When creating an unpacked build with a Web Store identity, also set `KOBO_EXTENSION_PUBLIC_KEY` to its public manifest key. The output is `dist/kobo-extension.zip`. A different extension ID has separate Chrome storage, so export your brain before moving between IDs. Builds without an OAuth registration keep the local features and omit Drive permissions and UI.

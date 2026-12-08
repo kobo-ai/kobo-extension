@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- Add optional one-way sync to a native Google Doc in OAuth-configured Chrome builds.
+
 ## 0.3.1 · 8 December 2026
 
 - Download a personal Claude Desktop installer directly from KOBO. It includes a read-only copy of the saved pages and opens without asking for a folder.

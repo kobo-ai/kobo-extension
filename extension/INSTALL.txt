@@ -1,4 +1,4 @@
-KOBO Brain 0.3.1 — test build (not from the Chrome Web Store)
+KOBO Brain 0.4.0 — test build (not from the Chrome Web Store)
 
 Install
 1. Unzip this folder somewhere you will keep it.
@@ -15,7 +15,7 @@ Use
 - "Export .zip" gives you the brain as plain Markdown files.
 
 Data
-Everything is stored in this browser only. Nothing is sent to KOBO or anyone else.
+Your brain stays local by default. In Drive-enabled builds, choose Google Drive sync to send a reading copy to your Google account.
 Removing the extension deletes the brain. Export first.
 Do not save passwords, keys, bank details or ID numbers.
 

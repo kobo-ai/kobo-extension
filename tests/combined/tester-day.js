@@ -9,7 +9,7 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
   await new Promise((r) => server.listen(0, '127.0.0.1', r)); const base = `http://127.0.0.1:${server.address().port}/`;
   const ctx = await chromium.launchPersistentContext(fs.mkdtempSync('/tmp/kobo-prof-'), { channel: 'chromium', headless: true, viewport: { width: 1280, height: 800 }, args: [`--disable-extensions-except=${copy}`, `--load-extension=${copy}`] });
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker'); const id = new URL(sw.url()).host;
-  const errors = []; const outside = []; ctx.on('request', (r) => { let from = ''; try { from = r.frame() ? r.frame().url() : ''; } catch { from = ''; } if (from.startsWith('chrome-extension://') && !/^(chrome-extension|data|blob):/.test(r.url())) outside.push(r.url()); });
+  const errors = []; const outside = []; ctx.on('request', (r) => { const from = r.serviceWorker()?.url() || r.frame().url(); if (from.startsWith('chrome-extension://') && !/^(chrome-extension|data|blob):/.test(r.url())) outside.push(r.url()); });
   const brain = await ctx.newPage(); brain.on('pageerror', (e) => errors.push('brain: ' + e.message));
   await brain.goto(`chrome-extension://${id}/brain.html`); await brain.click('#start-own'); await brain.fill('#k-company', 'Harbor Seed'); await brain.fill('#k-name', 'Anna Weiss');
   await brain.fill('#k-deciding', 'Fund IV commitment'); await brain.check('input[name=raising][value=yes]'); await brain.fill('#k-investors', 'Northwind, Kora Capital, Atlas VC'); await brain.click('#kick-form button[type=submit]'); await brain.waitForSelector('#kickoff', { state: 'hidden' });

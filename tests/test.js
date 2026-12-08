@@ -12,7 +12,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   const id = new URL(sw.url()).host; ok('service worker registered', !!id);
   const errors = []; const watch = (pg, tag) => { pg.on('pageerror', (e) => errors.push(tag + ': ' + e.message)); pg.on('console', (m) => { if (m.type() === 'error') errors.push(tag + ' console: ' + m.text()); }); };
   const store = (pg) => pg.evaluate(() => chrome.storage.local.get(null));
-  const outside = []; ctx.on('request', (r) => { const from = r.frame() ? r.frame().url() : ''; if (from.startsWith('chrome-extension://') && !/^(chrome-extension|data|blob):/.test(r.url())) outside.push(r.url()); });
+  const outside = []; ctx.on('request', (r) => { const from = r.serviceWorker()?.url() || r.frame().url(); if (from.startsWith('chrome-extension://') && !/^(chrome-extension|data|blob):/.test(r.url())) outside.push(r.url()); });
   const page = await ctx.newPage(); watch(page, 'brain');
   await page.goto(`chrome-extension://${id}/brain.html`);
   // 1 welcome → demo

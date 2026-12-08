@@ -6,8 +6,8 @@ Nothing here has been submitted or published. Do not claim users, customers or A
 
 **Name:** KOBO Brain
 
-**Short description (118 of 132 characters):**
-Your company brain as a graph and a wiki. Everything you save is scanned for hidden text first. Stays in your browser.
+**Short description:**
+Your company brain as a graph and a wiki. Scan captures before saving. Keep notes local or sync a copy to Drive.
 
 **Category:** Productivity (Workflow & Planning)
 
@@ -25,7 +25,7 @@ Scan a folder
 Pick a folder. KOBO lists its files, checks text, HTML and Word files, and can add the checked ones to your brain. The folder is only read.
 
 Yours, and local
-Everything stays in this browser. No account, no server, no AI model. Export your brain at any time as plain Markdown files that open in any editor, including Obsidian.
+KOBO saves pages locally. You can connect Google Drive to keep one Google Doc up to date. Export your brain at any time as plain Markdown files that open in any editor, including Obsidian.
 
 What the scan is and is not
 It is a fixed list of checks for known tricks. "Scanned" means those checks ran. It is not a guarantee that content is safe.
@@ -35,6 +35,7 @@ It is a fixed list of checks for known tricks. "Scanned" means those checks ran.
 ### Privacy tab answers
 
 - **Single purpose:** Keep a personal knowledge base of linked notes in the browser and check text for hidden content before it is stored.
+- **Drive-enabled builds:** Google identity and the drive.file scope authorize the app-created document. Google API host access is requested on connection. Alarms retry pending uploads.
 - **storage / unlimitedStorage:** Stores the user's notes and the scan log locally.
 - **contextMenus:** Adds "Save to KOBO brain" for marked text.
 - **sidePanel:** Shows the scan result and the save form next to the page.

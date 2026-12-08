@@ -12,7 +12,16 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
   const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker'); const id = new URL(sw.url()).host;
   const page = await ctx.newPage(); await page.goto(`http://127.0.0.1:${port}/`);
   await page.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('#all')); const s = getSelection(); s.removeAllRanges(); s.addRange(r); });
-  ok('context menu entry registered', await sw.evaluate(() => new Promise((res) => chrome.contextMenus.update('kobo-save-selection', {}, () => res(!chrome.runtime.lastError)))));
+  // The service worker can start before Chrome finishes its onInstalled event.
+  const menuReady = await sw.evaluate(async () => {
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const exists = await new Promise(resolve => chrome.contextMenus.update('kobo-save-selection', {}, () => resolve(!chrome.runtime.lastError)));
+      if (exists) return true;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    return false;
+  });
+  ok('context menu entry registered', menuReady);
   const res = await sw.evaluate(async (url) => { const [tab] = await chrome.tabs.query({ url: url + '*' }); const out = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, files: ['scan-page.js'] }); return out[0].result; }, `http://127.0.0.1:${port}/`);
   ok('script file returns its result to the service worker', res && res.ok && res.hidden.length >= 10 && /VISIBLE-ONE/.test(res.text), res && `${res.hidden.length} hidden`);
   // fire the real click handler
