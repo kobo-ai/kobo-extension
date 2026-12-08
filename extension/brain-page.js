@@ -1,3 +1,4 @@
+import { setupDealReview } from './lib/deal-review.js';
 import { setupDrive } from './lib/drive-ui.js';
 // KOBO Brain page: the same Markdown files as a graph (Brain), as readable pages (Wiki), and the scan record (Trust).
 import { claudeInstaller } from './lib/claude.js';
@@ -17,6 +18,7 @@ const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } cat
 
 let brain = { files: {}, company: '' };
 let view = 'brain';
+const refreshDeals = setupDealReview($('deals'), $('sheet'), () => brain);
 let open = null;
 let editing = false;
 let entries = [];
@@ -32,10 +34,16 @@ function blink() { graph.blink(); brand.classList.remove('blink-now'); void bran
 
 // ---- drawing ---------------------------------------------------------
 function setView(next) {
+  if (next === 'deals') history.replaceState(null, '', '#deals');
+  else if (location.hash === '#deals') history.replaceState(null, '', location.pathname);
   view = next; pref.set('kobo.view', next);
   for (const tab of document.querySelectorAll('.seg button')) tab.setAttribute('aria-selected', String(tab.dataset.view === view));
   $('graph').hidden = view !== 'brain'; $('wiki').hidden = view !== 'wiki'; $('trust').hidden = view !== 'trust';
   $('tools-brain').hidden = view !== 'brain'; $('tools-wiki').hidden = view !== 'wiki' || !open;
+  $('deals').hidden = view !== 'deals';
+  $('stats').hidden = view === 'deals';
+  $('welcome').hidden = view === 'deals' || paths().length > 0 || !$('kickoff').hidden;
+  if (view === 'deals') refreshDeals().catch(err => fail(err.message));
   if (view === 'wiki') renderWiki();
   if (view === 'trust') renderTrust();
 }
@@ -79,7 +87,8 @@ function draw({ highlight = open } = {}) {
   $('company').textContent = brain.company ? `${brain.company} · company brain` : 'Your company brain';
   sidebar();
   const empty = paths().length === 0;
-  $('welcome').hidden = !empty || !$('kickoff').hidden;
+  $('welcome').hidden = view === 'deals' || !empty || !$('kickoff').hidden;
+  if (view === 'deals') refreshDeals().catch(err => fail(err.message));
   $('export').disabled = empty; $('new-note').disabled = empty;
   if (view === 'wiki') renderWiki();
   if (view === 'trust') renderTrust();
@@ -378,6 +387,7 @@ $('demo').addEventListener('click', () => {
   if (own && button.dataset.armed !== '1') { button.dataset.armed = '1'; button.textContent = 'Click again: replaces your brain (export first)'; setTimeout(() => { button.dataset.armed = ''; button.textContent = 'Example company'; }, 5000); return; }
   button.dataset.armed = ''; button.textContent = 'Example company'; loadDemo();
 });
+$('start-deal').addEventListener('click', () => setView('deals'));
 $('start-own').addEventListener('click', () => { $('welcome').hidden = true; $('kickoff').hidden = false; $('k-company').focus(); });
 $('kick-back').addEventListener('click', () => { $('kickoff').hidden = true; draw(); });
 
@@ -423,5 +433,6 @@ brain = await B.load();
 setPaused(pref.get('kobo.paused', '0') === '1');
 const wanted = decodeURI(location.hash.slice(1));
 draw();
-if (wanted && brain.files[wanted]) openWiki(wanted); else setView(['brain', 'wiki', 'trust'].includes(pref.get('kobo.view', 'brain')) && paths().length ? pref.get('kobo.view', 'brain') : 'brain');
+if (wanted === 'deals' || (!wanted && pref.get('kobo.view', 'brain') === 'deals')) setView('deals');
+else if (wanted && brain.files[wanted]) openWiki(wanted); else setView(['brain', 'wiki', 'trust'].includes(pref.get('kobo.view', 'brain')) && paths().length ? pref.get('kobo.view', 'brain') : 'brain');
 window.addEventListener('hashchange', () => { const target = decodeURI(location.hash.slice(1)); if (target && target !== open && brain.files[target]) openWiki(target); });

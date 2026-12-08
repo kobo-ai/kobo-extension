@@ -30,13 +30,14 @@
   <main class="stage" id="stage">
     <div class="stage-top">
       <span class="ctl"><span class="seg" role="tablist" aria-label="View">
-        <button type="button" role="tab" data-view="brain" aria-selected="true">Brain</button><button type="button" role="tab" data-view="wiki" aria-selected="false">Wiki</button><button type="button" role="tab" data-view="trust" aria-selected="false">Trust</button></span>
+        <button type="button" role="tab" data-view="brain" aria-selected="true">Brain</button><button type="button" role="tab" data-view="wiki" aria-selected="false">Wiki</button><button type="button" role="tab" data-view="trust" aria-selected="false">Trust</button><button type="button" role="tab" data-view="deals" aria-selected="false">Deal review</button></span>
         <span class="pill" id="stats">Empty brain</span></span>
       <span class="ctl" id="tools-brain"><span class="legend"><i style="background:#00764a"></i>in folders<i style="background:#6b7a6c"></i>top level<i style="background:#c98a2b"></i>hidden text removed</span><button class="ghost" id="pause" type="button" aria-pressed="false">Pause motion</button></span>
       <span class="ctl" id="tools-wiki" hidden><button class="ghost" id="edit" type="button">Edit</button><button class="ghost" id="show-in-brain" type="button">Show in brain</button></span>
     </div>
     <div id="graph" class="view"></div>
     <article id="wiki" class="view wiki" hidden></article>
+    <section id="deals" class="view wiki" hidden aria-label="Deal review"></section>
     <section id="trust" class="view trustv" hidden aria-label="Trust filter"></section>
     <div class="overlay" id="welcome" hidden>
       <div class="sheet"><h2>A brain for your company</h2>
@@ -44,7 +45,7 @@
         <div class="choices">
           <button class="choice-card" id="see-demo" type="button"><b>See an example company</b><span>A seed fund with decisions, people and investors. Sample data, removed with one click.</span></button>
           <button class="choice-card" id="start-own" type="button"><b>Start your own brain</b><span>A few questions and your first files exist.</span></button>
-        </div></div>
+        </div><button class="quiet" id="start-deal" type="button">Start a deal review</button></div>
     </div>
     <div class="overlay" id="kickoff" hidden>
       <form class="sheet" id="kick-form">

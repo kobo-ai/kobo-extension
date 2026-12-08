@@ -16,6 +16,14 @@ Use **File under → New folder…** to create a category such as Customers. Tha
 
 Chrome keeps the brain and its scan history in the extension’s local storage for this profile. Capturing a selection uses a temporary active-tab grant. The Chrome extension has no backend or account. A pending selection is staged locally during review. Cancelling or discarding it removes that selection without adding an entry to the scan history. Completed scans can include excerpts in their local history.
 
+## Deal review and next-call prep
+
+Open **Deal review → New deal** and enter a company name. Use **Add source** for call notes or a deck excerpt. Give it a source name and date, plus an optional URL and a question for the founder. **Copy from brain** lets you review and trim one saved page. To capture a web quote directly, select the passage, choose **Save to KOBO brain**, then select the deal under **Save to** in the side panel.
+
+Open **Export for Claude or ChatGPT** to preview the exact brief. Download the text file, attach it in either assistant, and ask it to prepare the next call. The file includes starting questions, numbered sources and notes for the selected deal. KOBO prepares it locally. Uploading the file is a separate step you control.
+
+Deal reviews have their own storage in this Chrome profile. The company brain ZIP, Claude snapshot and Drive sync cover brain pages only. Use **Remove deal** in Deal review to delete its local notes.
+
 ## Optional Google Drive sync
 
 In a Drive-enabled build, open **Google Drive sync → Connect Google Drive** and authorize Google. KOBO creates one native Google Doc named **KOBO Brain** from your saved pages. It groups notes by folder and preserves clickable web source URLs. **Open KOBO Brain in Google Drive** opens the same document after each update. Add it from Drive to a private Claude project once to read the current copy there.

@@ -164,3 +164,18 @@ select.addlink{border:1.5px dashed #9fb3a2;border-radius:99px;padding:4px 8px;ba
 #scan.is-brief .chk-label small,#scan.is-brief .muted{display:none}
 #saved #receipt{padding-bottom:8px;border-bottom:1px solid var(--soft)}
 .mini .node .label{display:none}
+
+.deal-in { max-width: 46rem; }
+.deal-in h1 { font-size: clamp(26px, 4vw, 38px); letter-spacing: -.035em; }
+.deal-in h2, .deal-in h3 { margin-top: 12px; }
+.deal-in > .btn, .deal-in > .quiet { align-self: flex-start; }
+.deal-picker { align-items: flex-end; }
+.deal-picker label { flex: 1 1 12rem; }
+.deal-questions { padding-left: 1.4rem; line-height: 1.5; }
+.deal-questions li + li { margin-top: .5rem; }
+.deal-note { border-top: 1px solid var(--soft); padding: 10px 0; overflow-wrap: anywhere; }
+.deal-note summary { cursor: pointer; font-weight: 600; }
+.deal-text, .deal-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
+.deal-note p, .deal-note .row { margin: 10px 0; }
+.deal-preview { font: 14px/1.5 var(--body); max-height: 50vh; overflow: auto; padding: 14px; background: var(--mint50); }
+.field input[type=url], .field input[type=date] { border: 1.5px solid var(--line); border-radius: 9px; padding: 9px 11px; background: #fff; width: 100%; }
