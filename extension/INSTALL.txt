@@ -1,10 +1,10 @@
-KOBO Brain 0.2.1 — test build (not from the Chrome Web Store)
+KOBO Brain 0.3.0 — test build (not from the Chrome Web Store)
 
 Install
 1. Unzip this folder somewhere you will keep it.
 2. Open chrome://extensions in Chrome.
 3. Switch on "Developer mode" (top right).
-4. Click "Load unpacked" and choose the unzipped "kobo-brain" folder.
+4. Click "Load unpacked" and choose the unzipped folder containing manifest.json.
 5. Click the puzzle icon in the toolbar and pin KOBO Brain.
 
 Use

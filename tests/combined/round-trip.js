@@ -39,7 +39,7 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
   ok('connector index keeps the extension format and adds the new file', readmeConn.startsWith('# Harbor Seed brain\n') && readmeConn.includes('[[decisions/2026-11-24-contract-review]]') && readmeExt.split('\n').slice(0, 4).join() === readmeConn.split('\n').slice(0, 4).join(), readmeConn.split('\n')[0]);
   // 4 back into the extension
   const zip2 = path.join(work, 'from-connector.zip'); execFileSync('zip', ['-qr', zip2, 'KOBO Brain'], { cwd: work });
-  await page.setInputFiles('#import-file', zip2); await page.waitForSelector('.scan-card'); await page.waitForSelector('#sheet', { state: 'hidden', timeout: 12000 });
+  await page.setInputFiles('#import-file', zip2); await page.getByRole('button', { name: 'Replace brain', exact: true }).click(); await page.waitForSelector('#sheet', { state: 'hidden', timeout: 12000 });
   const after = (await store())['kobo.brain']; const afterPaths = Object.keys(after.files).sort();
   ok('import: all files back plus the two the connector wrote', afterPaths.length === beforePaths.length + 2 && afterPaths.includes('decisions/2026-11-24-contract-review.md') && afterPaths.includes('notes/claude-summary.md'), afterPaths.filter((p) => !beforePaths.includes(p)).join(', '));
   ok('import found nothing to remove (the connector had cleaned it)', Object.values(after.files).every((f) => f.scan && f.scan.removed === 0));

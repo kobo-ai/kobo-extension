@@ -2,6 +2,13 @@
 const MENU = 'kobo-save-selection';
 
 chrome.runtime.onInstalled.addListener(() => {
+  // Earlier versions recorded excerpts from cancelled captures.
+  chrome.storage.local.get('kobo.trustlog').then(data => {
+    const entries = data['kobo.trustlog'];
+    if (!Array.isArray(entries)) return;
+    const kept = entries.filter(entry => !/^(Cancelled|Discarded|Nothing visible left to store)/.test(entry.decision));
+    if (kept.length !== entries.length) return chrome.storage.local.set({ 'kobo.trustlog': kept });
+  });
   chrome.contextMenus.create({ id: MENU, title: 'Save to KOBO brain', contexts: ['selection'] }, () => void chrome.runtime.lastError);
   chrome.sidePanel.setPanelBehavior({ openPanelOnActionClick: false }).catch(() => {});
 });
@@ -23,12 +30,12 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   // Open the panel first: it must happen inside the user gesture.
   const opened = tab && tab.id !== undefined ? chrome.sidePanel.open({ tabId: tab.id }).catch(() => null) : Promise.resolve(null);
   const base = {
-    url: typeof info.pageUrl === 'string' ? info.pageUrl.slice(0, 500) : '',
+    url: /^https?:\/\//i.test(info.frameUrl || '') ? info.frameUrl : (info.pageUrl || ''),
     pageTitle: tab && typeof tab.title === 'string' ? tab.title.slice(0, 200) : '',
     at: Date.now(),
   };
   scanPage(tab, info.frameId).then((page) => {
-    const checked = !!(page && page.ok && page.text);
+    const checked = !!(page && page.ok && typeof page.text === 'string');
     const pending = checked
       ? { ...base, text: String(page.text).slice(0, 4000), hidden: Array.isArray(page.hidden) ? page.hidden.slice(0, 20) : [], pageScan: true }
       : { ...base, text: String(info.selectionText).slice(0, 4000), hidden: [], pageScan: false };

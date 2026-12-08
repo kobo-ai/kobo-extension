@@ -4,3 +4,8 @@ tests/out/
 .DS_Store
 *.pem
 .env*
+
+__pycache__/
+.venv/
+tests/out-day-*.png
+dist/

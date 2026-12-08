@@ -30,6 +30,26 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
       ok('saved file holds only the visible text', file && /VISIBLE-ONE/.test(file.text) && !/HID-/.test(file.text) && /hidden items removed/.test(file.text), file && file.text.slice(-200)); }
   } else console.log('NOTE click handler could not be fired from a test (' + fired + ')');
   // a page Chrome protects: falls back to plain text
+  if (fired === 'ok') {
+    // Whitespace is a valid selection whose scanned visible text is empty.
+    await page.evaluate(() => {
+      const row = document.createElement('p');
+      row.textContent = '   ';
+      document.body.append(row);
+      const range = document.createRange();
+      range.selectNodeContents(row);
+      getSelection().removeAllRanges(); getSelection().addRange(range);
+    });
+    await sw.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({ url: url + '*' });
+      chrome.contextMenus.onClicked.dispatch({ menuItemId: 'kobo-save-selection',
+        selectionText: 'browser fallback', frameId: 0, pageUrl: tab.url }, tab);
+    }, `http://127.0.0.1:${port}/`);
+    const panel = ctx.pages().find(p => p.url().includes('sidepanel.html'));
+    await panel.waitForSelector('#found:not([hidden])');
+    const item = await sw.evaluate(async () => (await chrome.storage.local.get('kobo.pending'))['kobo.pending']);
+    ok('successful empty scan stays empty through the click handler', item.pageScan && item.text === '');
+  }
   const prot = await sw.evaluate(async () => { const tab = await chrome.tabs.create({ url: 'chrome://version' }); await new Promise((r) => setTimeout(r, 500)); try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['scan-page.js'] }); return 'ran'; } catch (e) { return 'refused'; } });
   ok('protected pages refuse the script (plain-text fallback applies)', prot === 'refused', prot);
   await ctx.close(); server.close(); console.log(failed ? `${failed} FAILED` : 'all passed'); process.exit(failed ? 1 : 0);

@@ -1,82 +1,55 @@
-# KOBO Brain (Chrome extension)
+# KOBO Brain
 
-A company brain you own: linked Markdown files, shown as a graph and as a wiki. Everything that goes in is scanned for hidden text first. It runs in the browser. There is no server, no account and no AI model in it.
+KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Open the graph to explore relationships or use the wiki to search, edit, and follow a quote back to its source. The optional Claude Desktop connector reads an exported brain from a folder you choose.
 
-Status: 0.2.1, test build. Not published. Not for distribution without Rafael's OK.
+## Install in Chrome
 
-## What it does
+1. Download the [Chrome extension ZIP](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-extension.zip) while signed in to GitHub with access to this private repository.
+2. Unzip it somewhere permanent. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose the extracted folder containing `manifest.json`. From a source checkout, choose `extension/`.
+3. Pin **KOBO Brain** and open it. Start your own brain or explore the example company. When updating an unpacked installation, export your brain, update the files in the same folder and click **Reload** in Chrome.
 
-- **Brain**: the files as a moving graph around the KOBO mark. A click on a dot opens the page.
-- **Wiki**: the same files as readable pages with search, edit and "Linked from".
-- **Save from a page**: mark text, right-click, "Save to KOBO brain". Choose title, folder and links in the side panel.
-- **Trust filter**: before anything is stored it is checked for text a person does not see but an AI would read. If something is found, the user sees it and chooses "save without it" or "cancel". The Trust view keeps a local log.
-- **Scan a folder**: lists the files of a folder the user picks, checks `.md`, `.txt`, `.html`, `.docx`, and can add the checked ones as pages. Read only.
-- **Export / import** as a zip of Markdown files (same format as the KOBO Claude skill).
+## Save a passage
 
-## Install (unpacked)
+Select text on a web page, right-click, and choose **Save to KOBO brain**. Review the findings and save. Web captures include a clickable HTTP or HTTPS source address with the page path, query, and fragment. This address also travels with the Markdown export. Consider the contents of source links before sharing your notes.
 
-1. `chrome://extensions` → switch on **Developer mode**.
-2. **Load unpacked** → choose the `extension/` folder.
-3. Pin KOBO Brain, click the icon.
+Use **File under → New folder…** to create a category such as Customers. That folder becomes available for later captures and typed notes. Brains with an existing investors folder continue to show Investor.
 
-## Privacy
+Chrome keeps the brain and its scan history in the extension’s local storage for this profile. Capturing a selection uses a temporary active-tab grant. The Chrome extension has no backend or account. A pending selection is staged locally during review. Cancelling or discarding it removes that selection without adding an entry to the scan history. Completed scans can include excerpts in their local history.
 
-- The brain and the scan log are kept in `chrome.storage.local`, in this Chrome profile, on this computer.
-- The extension makes no network requests. Fonts and icons are packed inside it.
-- A web page is read only when the user chooses "Save to KOBO brain", only the marked passage, only in that tab (`activeTab`).
-- Removing the extension deletes the brain. Export first.
+## Backup and restore
 
-Permissions: `storage`, `unlimitedStorage`, `contextMenus`, `sidePanel`, `activeTab`, `scripting`.
+Choose **Export .zip** for a portable copy of the Markdown pages. Open it in an editor or restore it using **Import**. Import rebuilds the index, rechecks the text, and gives you a choice when it flags wording. Importing into a populated brain shows the file counts and lets you export the current brain before confirming replacement. The ZIP contains the pages and their written source tags. Scan history and browser preferences stay in your profile. The brain supports up to 200 files including its index.
 
-## The scanner, and its limits
+## Connect Claude Desktop
 
-| Check | Where it runs |
-|---|---|
-| Hidden styling: white or near-white text, font under 5px, `display:none`, `visibility:hidden`, opacity 0, off-screen, clipped | Live web pages (`scan-page.js`), copied page content, `.html` (inline styles only), `.docx` (white text, hidden formatting, font under 3pt) |
-| Invisible characters: zero-width, direction overrides, tag characters (decoded and shown) | All text |
-| Hidden HTML and comments | All text |
-| Wording addressed to an AI ("ignore previous instructions", "you are now…", English and German) | All text |
+1. In KOBO, choose **Connect Claude Desktop → Export brain**. Unzip the export somewhere permanent, for example in Documents.
+2. Download the [Claude Desktop installer](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-brain.mcpb) and open the `.mcpb` in Claude Desktop. Use a Claude Desktop version that supports local extensions with the UV runtime. Your organization may manage local extensions. The first launch needs internet access to install the locked Python dependencies.
+3. In the installer, choose the extracted **KOBO Brain** folder containing `README.md`. Leave **Allow writing notes** off for read-only access. Enable the connector.
+4. In a new Claude chat, ask **“List the files in my KOBO brain and read its README.”** The connector exposes overview, read, write, export, text scan, and source-read tools. Claude receives the content returned by the tools it calls. The connector supports up to 200 Markdown files and 64 MB of text in the selected folder.
 
-Measured on our own test pages and sentences (not on real attacks): no false alarm on 24 visible passages from 8 realistic pages; 10 of 14 hiding techniques caught; the wording rules flag 12 of 20 injection phrasings they were not tuned on and 1 of 20 ordinary sentences. Because the wording rules can be wrong, the user may keep flagged wording; hidden text is always removed.
+Chrome and the connector use separate copies. To bring Claude’s edits back into Chrome, zip the folder and import it. To move newer Chrome notes to Claude, export again. If both copies changed, reconcile the Markdown files before replacing either copy. If Claude lists an empty brain, check that you selected the folder containing the Markdown files.
 
-It is a list of known tricks. New wording, text inside images, text over background images, CSS classes in saved `.html` files and PDF are not covered. The UI says "scanned", never "safe".
+## Scanner coverage
 
-The gate is `put()` in `extension/lib/brain.js`: no text reaches storage without passing `scanText()`.
+KOBO checks rendered selections, text, HTML, and Word documents for specific forms of hidden text, invisible characters, and wording addressed to an AI. If Chrome prevents page inspection, the capture form identifies the text-only fallback. On a folder scan, PDF and Excel files are listed without content inspection. The bundled held-out wording set flags 12 of 20 instruction-like examples and 1 of 20 ordinary sentences. Review the findings in context.
 
-## Layout
+## Development
 
-```
-extension/            the extension (Manifest V3, no build step)
-  background.js       right-click entry, hands the passage to the side panel
-  scan-page.js        runs inside the page on save: visible text vs. text hidden by styling
-  lib/scan.js         the text rules
-  lib/trust.js        check list for display, scan log, sample
-  lib/brain.js        files, the gate, capture, zip, demo data
-  lib/folder.js       folder scan, .html and .docx readers
-  lib/graph.js        the graph
-  lib/scanview.js     the visible scan
-  brain.html/.js      Brain, Wiki, Trust
-  sidepanel.html/.js  save flow
-tests/                Playwright and Node tests, fixtures, shared scanner vectors
-store/                listing texts, privacy policy, screenshots (prepared, not submitted)
-docs/                 architecture sketch, connector brief
-```
+The Chrome extension is plain JavaScript with Manifest V3 and requires Chrome 116 or later. Run the following in a checkout with Node 22+, npm and Python 3 available.
 
-## Tests
-
-Needs Node 20+ and Playwright with Chromium (`npm i && npx playwright install chromium`).
-
-```
+```sh
+npm ci
+npx playwright install chromium
 npm test
+npm run package
 ```
 
-- `test:scan`: 33 text cases, clean and hostile.
-- `test:page`: page scanner against a prepared page with 11 hiding techniques and 8 visible controls.
-- `test:handover`: right-click handler → script in the page → side panel → stored file.
-- `test:e2e`: 74 checks through the UI in a real Chromium.
+The two installable files are written to `dist/`. The Claude connector is in `desktop/`. With uv installed, run the browser-to-connector round trip on macOS or Linux:
 
-- `test:corpus`: false alarms on realistic pages, evasion techniques, wording lists.
-- `test:day`: a simulated tester day through the real save handler, then growth to the 200-file limit.
-- `test:roundtrip <path to Kobo-Agent>`: extension → export → folder → connector over MCP → import.
+```sh
+uv sync --locked --directory desktop
+PATH="$PWD/desktop/.venv/bin:$PATH" npm run test:roundtrip -- "$PWD/desktop"
+desktop/.venv/bin/python tests/combined/desktop-install.py
+```
 
-Not covered by tests: the native right-click menu and the docked side panel in a user's own Chrome, the system folder dialog, macOS.
+The browser harness runs in isolated Chromium profiles and invokes the capture handler on local test pages. The connector integration exercises MCP over stdio. The native Chrome menu gesture, system folder dialog, and installer UI in Claude Desktop require desktop acceptance testing.

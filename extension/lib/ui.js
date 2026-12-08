@@ -1,5 +1,5 @@
 // Shared UI helpers. All file text is rendered with textContent: brain files can hold text copied from web pages.
-import { display } from './brain.js';
+import { categories, display, slug, sourceURL } from './brain.js';
 
 export function el(tag, props = {}, ...children) {
   const node = document.createElement(tag);
@@ -9,6 +9,24 @@ export function el(tag, props = {}, ...children) {
   }
   node.append(...children.filter((c) => c !== null && c !== undefined));
   return node;
+}
+
+/** Populate the category menu with this brain's folders and a new-folder field. */
+export function categoryPicker(select, brain, preset = 'note') {
+  select.replaceChildren(...categories(brain).map(([value, text]) => el('option', { value, text })),
+    el('option', { value: 'new-folder', text: 'New folder…' }));
+  select.value = preset;
+  const input = el('input', { type: 'text', maxlength: '60', placeholder: 'Folder name', 'aria-label': 'New folder name' });
+  input.hidden = true;
+  select.onchange = () => {
+    input.hidden = select.value !== 'new-folder';
+    if (!input.hidden) input.focus();
+  };
+  return { input, value() {
+    if (select.value !== 'new-folder') return select.value;
+    if (!input.value.trim()) { input.focus(); return ''; }
+    return 'folder:' + slug(input.value);
+  } };
 }
 
 /** Render one Markdown file as DOM. Supports headings, list items, wikilinks and trailing [origin] tags. */
@@ -35,7 +53,12 @@ export function renderFile(path, text, { exists, onOpen }) {
   for (const raw of text.split('\n')) {
     const line = raw.trimEnd();
     if (!line.trim()) { list = null; continue; }
-    if (line.startsWith('# ')) { doc.append(el('h3', { text: line.slice(2) })); list = null; }
+    if (line.startsWith('Source URL: ') && sourceURL(line.slice(12))) {
+      const href = sourceURL(line.slice(12));
+      doc.append(el('p', {}, el('a', { class: 'src', href, target: '_blank', rel: 'noreferrer noopener', text: href })));
+      list = null;
+    }
+    else if (line.startsWith('# ')) { doc.append(el('h3', { text: line.slice(2) })); list = null; }
     else if (line.startsWith('## ')) { doc.append(el('h4', { text: line.slice(3) })); list = null; }
     else if (/^- /.test(line)) { if (!list) { list = el('ul'); doc.append(list); } const li = el('li'); inline(li, line.slice(2)); list.append(li); }
     else { const p = el('p'); inline(p, line); doc.append(p); list = null; }

@@ -35,8 +35,8 @@ export function playScan(host, checks, { title = 'Scanning before saving', subje
       for (; i < rows.length; i++) rows[i].reveal();
       document.body.classList.remove('scanning'); document.body.classList.toggle('scan-found', total > 0);
       card.removeAttribute('title'); card.classList.add('is-done');
-      head.textContent = total ? 'Scan finished · hidden text found' : 'Scan finished';
-      status.textContent = total ? `${total} hidden item${total === 1 ? '' : 's'} found. Nothing is stored until you decide.` : 'No hidden text found.';
+      head.textContent = 'Scan finished';
+      status.textContent = total ? `${total} finding${total === 1 ? '' : 's'} to review.` : 'No findings in the checks shown.';
       status.classList.toggle('is-found', total > 0);
       resolve(total);
     };

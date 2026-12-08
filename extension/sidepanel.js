@@ -3,7 +3,7 @@ import * as B from './lib/brain.js';
 import * as T from './lib/trust.js';
 import { Graph } from './lib/graph.js';
 import { wordmark } from './lib/mark.js';
-import { el, renderFile, download, summary } from './lib/ui.js';
+import { categoryPicker, el, renderFile, download, summary } from './lib/ui.js';
 import { playScan, settle, findingList, receipt } from './lib/scanview.js';
 
 const $ = (id) => document.getElementById(id);
@@ -19,7 +19,7 @@ let lastChecks = null;
 let keep = false;         // the user chose to keep flagged wording
 const graph = new Graph($('graph'), { labels: false, onOpen: (path) => chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + encodeURI(path)) }) });
 const brand = wordmark(); $('brand').append(brand);
-for (const [value, label] of Object.entries(B.TYPES)) $('c-type').append(el('option', { value, text: label }));
+let picker;
 
 const host = () => { try { return new URL(pending.url).hostname; } catch { return ''; } };
 const fail = (m) => { $('error').textContent = m || ''; $('error').hidden = !m; };
@@ -53,19 +53,28 @@ function edit() {
   $('quote').textContent = body();
   $('origin').textContent = [pending.pageTitle, host()].filter(Boolean).join(' · ') + (pending.pageScan ? '' : ' · this page could not be checked for hidden styling, the text was checked');
   $('c-title').value = body().split(/\s+/).slice(0, 6).join(' ').slice(0, 120);
-  $('c-type').value = 'note';
+  picker?.input.remove();
+  picker = categoryPicker($('c-type'), brain);
+  $('c-type').after(picker.input);
   links = B.suggest(brain, body(), '');
   chips(); show(); $('c-title').focus(); $('c-title').select();
 }
 
 async function begin() {
+  const current = pending;
   handled = pending.at; fail(''); keep = false;
   inspection = T.inspect(pending.text, { hidden: pending.pageScan ? pending.hidden || [] : null });
   lastChecks = inspection.checks;
   step = 'scan'; show();
   const total = await playScan($('scan'), inspection.checks, { subject: [pending.pageTitle, host()].filter(Boolean).join(' · ') });
-  if (!pending || handled !== pending.at) return;
-  if (!inspection.text.trim()) { $('found-list').replaceChildren(findingList(inspection.findings), el('p', { class: 'muted', text: 'Nothing visible is left to save.' })); $('keep-clean').disabled = true; step = 'found'; show(); return; }
+  if (pending !== current) return;
+  if (!inspection.textKept.trim()) {
+    $('found-head').textContent = 'Nothing visible to save';
+    $('found-why').textContent = 'The scan found no visible text in this selection.';
+    $('found-list').replaceChildren(findingList(inspection.findings));
+    $('keep-clean').disabled = true; $('keep-wording').hidden = true;
+    step = 'found'; show(); return;
+  }
   if (total) {
     const hidden = inspection.findings.length - inspection.wording;
     $('found-head').textContent = hidden ? 'Hidden text found · nothing saved yet' : 'Flagged wording · nothing saved yet';
@@ -74,29 +83,32 @@ async function begin() {
         : 'This wording reads like an instruction to an AI. The rule can be wrong: if it is an ordinary sentence, keep it.';
     $('keep-clean').textContent = hidden ? (inspection.wording ? 'Save without flagged text' : 'Save without hidden text') : 'Save without it';
     $('keep-wording').hidden = !inspection.wording;
-    $('keep-clean').disabled = false; $('found-list').replaceChildren(findingList(inspection.findings)); step = 'found'; show(); return;
+    $('keep-clean').disabled = !inspection.text.trim(); $('found-list').replaceChildren(findingList(inspection.findings)); step = 'found'; show(); return;
   }
   await new Promise((r) => setTimeout(r, 500));
-  edit();
+  if (pending === current) edit();
 }
 
-async function drop(decision) {
-  if (pending && decision) await T.record({ source: 'page', title: pending.pageTitle || host() || 'Web page', origin: host(), found: inspection ? inspection.findings.length : 0, decision, findings: inspection ? inspection.findings : [] });
+async function drop() {
   await chrome.storage.local.remove('kobo.pending');
-  pending = null; inspection = null; settle(); step = shown ? 'saved' : 'idle'; show();
+  pending = null; inspection = null;
+  $('quote').textContent = ''; $('origin').textContent = ''; $('c-title').value = '';
+  $('found-list').replaceChildren(); $('scan').replaceChildren(); settle(); step = shown ? 'saved' : 'idle'; show();
 }
 
 $('keep-clean').addEventListener('click', () => { keep = false; settle(); edit(); });
 $('keep-wording').addEventListener('click', () => { keep = true; settle(); edit(); });
-$('cancel').addEventListener('click', () => drop('Cancelled, nothing stored'));
-$('discard').addEventListener('click', () => drop(inspection && inspection.findings.length ? 'Discarded, nothing stored' : ''));
+$('cancel').addEventListener('click', drop);
+$('discard').addEventListener('click', drop);
 
 $('capture').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!pending || !inspection) return;
+  const type = picker.value();
+  if (!type) return;
   const removed = inspection.findings.length - (keep ? inspection.wording : 0);
   try {
-    const path = B.capture(brain, { type: $('c-type').value, title: $('c-title').value, text: body(), url: pending.url, pageTitle: pending.pageTitle, links, scan: { removed, kept: keep && inspection.wording > 0, textOnly: !pending.pageScan }, keepWording: keep });
+    const path = B.capture(brain, { type, title: $('c-title').value, text: body(), url: pending.url, pageTitle: pending.pageTitle, links, scan: { removed, kept: keep && inspection.wording > 0, textOnly: !pending.pageScan }, keepWording: keep });
     await B.save(brain);
     await T.record({ source: 'page', title: B.display(path), origin: host(), found: removed, decision: `Saved${removed ? ` without ${plural(removed, 'hidden item')}` : ''}${keep && inspection.wording ? `${removed ? ',' : ''} flagged wording kept` : ''}`, findings: inspection.findings });
     await chrome.storage.local.remove('kobo.pending');

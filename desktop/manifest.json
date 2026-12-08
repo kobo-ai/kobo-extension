@@ -1,0 +1,30 @@
+{
+  "manifest_version": "0.4",
+  "name": "kobo-brain",
+  "display_name": "KOBO Brain",
+  "version": "0.3.0",
+  "description": "Open your local KOBO Markdown brain in Claude Desktop.",
+  "author": { "name": "KOBO" },
+  "server": {
+    "type": "uv",
+    "entry_point": "server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--locked", "--directory", "${__dirname}", "server.py"],
+      "env": {
+        "KOBO_BRAIN_FOLDER": "${user_config.brain_folder}",
+        "KOBO_BRAIN_WRITE": "${user_config.allow_writes}"
+      }
+    }
+  },
+  "user_config": {
+    "brain_folder": {
+      "type": "directory", "title": "Brain folder", "required": true,
+      "description": "Choose the extracted KOBO Brain folder containing README.md."
+    },
+    "allow_writes": {
+      "type": "boolean", "title": "Allow writing notes", "default": false,
+      "description": "Allow Claude to create and update Markdown files in this folder."
+    }
+  }
+}

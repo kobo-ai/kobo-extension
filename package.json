@@ -1,6 +1,6 @@
 {
   "name": "kobo-brain-extension",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "private": true,
   "description": "KOBO Brain Chrome extension: company brain as graph and wiki, with a hidden-text scanner. Runs locally.",
   "scripts": {
@@ -11,8 +11,11 @@
     "test:corpus": "node tests/corpus/corpus.test.js && node tests/corpus/wording.mjs && node tests/corpus/wording-heldout.mjs",
     "test:day": "node tests/combined/tester-day.js",
     "test:roundtrip": "node tests/combined/round-trip.js",
-    "test": "npm run test:scan && npm run test:page && npm run test:handover && npm run test:e2e && npm run test:corpus && npm run test:day",
-    "package": "rm -f kobo-brain-0.2.1.zip && cd extension && zip -qr ../kobo-brain-0.2.1.zip . -x '*.DS_Store'"
+    "test": "npm run test:scan && npm run test:page && npm run test:handover && npm run test:e2e && npm run test:corpus && npm run test:day && npm run test:feedback",
+    "package": "python3 scripts/package.py",
+    "test:feedback": "node tests/feedback.test.js"
   },
-  "devDependencies": { "playwright": "^1.63.0" }
+  "devDependencies": {
+    "playwright": "^1.63.0"
+  }
 }

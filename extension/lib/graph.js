@@ -12,6 +12,8 @@ export class Graph {
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.root = svg('svg', { class: 'graph', role: 'img', 'aria-label': 'Brain graph: files as dots, links as lines' }, host);
     this.gLinks = svg('g', { class: 'g-links' }, this.root);
+    this.spokes = svg('path', { class: 'spoke', fill: 'none' }, this.gLinks);
+    this.links = svg('path', { class: 'link', fill: 'none' }, this.gLinks);
     this.gNodes = svg('g', { class: 'g-nodes' }, this.root);
     this.hub = svg('g', { class: 'hub' }, this.root);
     svg('circle', { r: 56, class: 'hub-halo' }, this.hub);
@@ -66,8 +68,6 @@ export class Graph {
     }
     this.root.classList.toggle('with-labels', this.labels);
     this.edges = edges.filter(([a, b]) => (this.nodes.has(a) || a === 'README.md') && (this.nodes.has(b) || b === 'README.md'));
-    this.gLinks.replaceChildren();
-    this.lines = this.edges.map(([a, b]) => ({ a, b, el: svg('line', { class: a === 'README.md' || b === 'README.md' ? 'spoke' : 'link' }, this.gLinks) }));
     this.select(highlight);
     this.heat = 1; this.start();
   }
@@ -113,7 +113,7 @@ export class Graph {
       }
       n.fx = fx; n.fy = fy;
     }
-    for (const { a, b } of this.lines || []) {
+    for (const [a, b] of this.edges) {
       const p = this.nodes.get(a), q = this.nodes.get(b);
       if (!p || !q) continue;
       const ex = q.x - p.x, ey = q.y - p.y, len = Math.hypot(ex, ey) || 1, pull = (len - 130 * s) * 0.004;
@@ -129,12 +129,18 @@ export class Graph {
       n.x = Math.min(this.w - 24, Math.max(24, n.x)); n.y = Math.min(this.h - 30, Math.max(20, n.y));
       n.el.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`);
     }
-    for (const line of this.lines || []) {
-      const p = this.point(line.a), q = this.point(line.b);
-      if (p && q) { line.el.setAttribute('x1', p.x.toFixed(1)); line.el.setAttribute('y1', p.y.toFixed(1)); line.el.setAttribute('x2', q.x.toFixed(1)); line.el.setAttribute('y2', q.y.toFixed(1)); }
+    const spokes = [], links = [];
+    for (const [a, b] of this.edges) {
+      const p = this.point(a), q = this.point(b);
+      const group = a === 'README.md' || b === 'README.md' ? spokes : links;
+      group.push(`M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`);
     }
+    this.spokes.setAttribute('d', spokes.join(''));
+    this.links.setAttribute('d', links.join(''));
     if ((this.still || this.paused) && this.heat <= 0.02 && !this.drag) { this.running = false; return; }
     if (document.hidden) { this.running = false; document.addEventListener('visibilitychange', () => this.start(), { once: true }); return; }
-    requestAnimationFrame(() => this.step());
+    // Leave time for input and painting when hundreds of SVG elements move together.
+    if (nodes.length > 60 && !this.drag) setTimeout(() => requestAnimationFrame(() => this.step()), 40);
+    else requestAnimationFrame(() => this.step());
   }
 }

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 · 8 December 2026
+
+- Save source URLs with web captures and choose custom filing folders.
+- Confirm replacement on import and restore larger Markdown backups.
+- Discard cancelled captures and preserve empty visible selections after a page scan.
+- Install the local Claude Desktop connector from a folder-configured MCP bundle.
+
+
 ## 0.2.1 — 2026-11-24
 
 Changed after the first combined test run

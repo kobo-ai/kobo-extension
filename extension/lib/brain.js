@@ -5,7 +5,7 @@ const SEGMENT = '[A-Za-z0-9][A-Za-z0-9._-]{0,79}';
 export const PATH = new RegExp(`^(?:${SEGMENT}/){0,3}${SEGMENT}\\.md$`);
 const LINK = /\[\[([^\[\]|#\n]{1,120})(?:[|#][^\[\]\n]{0,120})?\]\]/g;
 export const MAX_FILES = 200;
-export const MAX_BYTES = 2_000_000;
+const INFLATE_BUDGET = 20_000_000;
 const encoder = new TextEncoder();
 
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -83,7 +83,7 @@ function rebuildReadme(brain) {
   const paths = Object.keys(brain.files).filter((p) => p !== 'README.md').sort();
   if (!paths.length) { delete brain.files['README.md']; return; }
   const top = paths.filter((p) => !p.includes('/')).sort((a, b) => (ORDER.indexOf(a) + 99) % 99 - (ORDER.indexOf(b) + 99) % 99);
-  const folders = {};
+  const folders = Object.create(null);
   for (const p of paths.filter((p) => p.includes('/'))) (folders[p.split('/')[0]] ||= []).push(p);
   const link = (p) => `[[${p.replace(/\.md$/, '')}]]`;
   const lines = [`# ${brain.company ? brain.company + ' brain' : 'Company brain'}`, '', 'Overview and index. Every file in this brain is linked from here.', ''];
@@ -157,6 +157,27 @@ export function kickoff(answers) {
 export const TYPES = { decision: 'Decision', person: 'Person', project: 'Project', investor: 'Investor', note: 'Note', question: 'Open question' };
 const FOLDER = { person: 'people', project: 'projects', investor: 'investors', note: 'notes' };
 
+export function categories(brain) {
+  const options = Object.entries(TYPES).filter(([id]) => id !== 'investor');
+  const folders = new Set(Object.keys(brain.files).filter(p => p.includes('/')).map(p => p.split('/')[0]));
+  if (folders.has('investors')) options.push(['investor', TYPES.investor]);
+  for (const folder of [...folders].sort()) {
+    if (!Object.values(FOLDER).includes(folder) && folder !== 'decisions') {
+      options.push(['folder:' + folder, folder]);
+    }
+  }
+  return options;
+}
+
+export function sourceURL(value) {
+  try {
+    const url = new URL(value);
+    if (!['http:', 'https:'].includes(url.protocol)) return '';
+    url.username = ''; url.password = '';
+    return url.href;
+  } catch { return ''; }
+}
+
 /** Files a piece of text probably belongs with: people, projects, investors and founders named in it. */
 export function suggest(brain, text, title = '') {
   const hay = `${text} ${title}`;
@@ -185,23 +206,26 @@ export const scanTag = (scan) => { if (!scan) return ''; const notes = [scan.rem
  * links: file paths to link (omit to use suggest()). scan: { removed, textOnly } from the hidden-text scanner.
  */
 export function capture(brain, { type, title, text, url, pageTitle, links, scan, keepWording = false }) {
-  const kind = type in TYPES ? type : 'note';
+  const custom = String(type || '').startsWith('folder:') ? type.slice(7) : '';
+  if (custom && !new RegExp('^' + SEGMENT + '$').test(custom)) throw new Error('invalid_path');
+  const kind = Object.hasOwn(TYPES, type) ? type : 'note';
   const src = url ? 'page' : 'note';
   const quote = clean(text, 4000).replace(/\[\[|\]\]/g, '');
   const name = one(title, 120) || quote.split(/\s+/).slice(0, 6).join(' ');
   let host = '';
   try { host = new URL(url).hostname; } catch { host = ''; }
-  const origin = (url ? `[source: ${one(pageTitle, 120).replace(/[\[\]]/g, '') || host || 'web page'}${host ? ', ' + host : ''}, ${today()}]` : `[self-declared, ${today()}]`) + scanTag(scan);
+  const address = sourceURL(url);
+  const origin = (url ? `[source: ${one(pageTitle, 120).replace(/[\[\]]/g, '') || host || 'web page'}${host ? ', ' + host : ''}, ${today()}]` : `[self-declared, ${today()}]`) + scanTag(scan) + (address ? '\nSource URL: ' + address : '');
   const related = (Array.isArray(links) ? links.filter((p) => p in brain.files) : suggest(brain, quote, name)).map((p) => `[[${p.replace(/\.md$/, '')}]]`);
   if (kind === 'question') {
     const path = 'open-questions.md';
     const before = brain.files[path] ? brain.files[path].text.replace(/\nNothing open yet\.\n/, '\n').trimEnd() : '# Open questions\n';
-    put(brain, path, `${before}\n- ${one(name, 200)}: ${one(quote, 600)} ${origin}${related.length ? ' ' + related.join(' · ') : ''}\n`, src, keepWording);
+    put(brain, path, `${before}\n- ${one(name, 200)}: ${one(quote, 600)} ${origin}${related.length ? '\n' + related.join(' · ') : ''}\n`, src, keepWording);
     noteRemoved(brain, path, scan && scan.removed);
     rebuildReadme(brain);
     return path;
   }
-  const path = kind === 'decision' ? `decisions/${today()}-${slug(name)}.md` : `${FOLDER[kind]}/${slug(name)}.md`;
+  const path = kind === 'decision' ? `decisions/${today()}-${slug(name)}.md` : `${custom || FOLDER[kind]}/${slug(name)}.md`;
   const own = `[[${path.replace(/\.md$/, '')}]]`;
   const linksLine = related.filter((l) => l !== own);
   if (brain.files[path]) {
@@ -246,32 +270,51 @@ export function exportZip(brain, folder = 'KOBO Brain') {
   return new Blob([...parts, ...central, new Uint8Array(end.buffer)], { type: 'application/zip' });
 }
 
-async function inflate(bytes) {
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+async function inflate(bytes, size) {
+  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const data = new Uint8Array(size);
+  let offset = 0;
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (offset + value.length > size) {
+      await reader.cancel();
+      throw new Error('bad_zip');
+    }
+    data.set(value, offset); offset += value.length;
+  }
+  if (offset !== size) throw new Error('bad_zip');
+  return data;
 }
 
 /** Entries of a zip as [name, bytes]. `want(name, size)` picks the entries to read. Handles stored and deflated entries. */
 export async function zipEntries(buffer, want, limit = 2000) {
   const bytes = new Uint8Array(buffer); const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  if (bytes.length > 20_000_000) throw new Error('zip_too_large');
+  let remaining = Math.max(bytes.length, INFLATE_BUDGET);
   let end = -1;
   for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 66000); i--) if (view.getUint32(i, true) === 0x06054b50) { end = i; break; }
   if (end < 0) throw new Error('not_a_zip');
   const count = view.getUint16(end + 10, true); let at = view.getUint32(end + 16, true);
   const decoder = new TextDecoder('utf-8'); const found = [];
-  for (let n = 0; n < count && n < limit; n++) {
+  if (count > limit) throw new Error('zip_too_large');
+  for (let n = 0; n < count; n++) {
     if (at + 46 > bytes.length || view.getUint32(at, true) !== 0x02014b50) throw new Error('bad_zip');
     const method = view.getUint16(at + 10, true), csize = view.getUint32(at + 20, true), usize = view.getUint32(at + 24, true);
     const nlen = view.getUint16(at + 28, true), elen = view.getUint16(at + 30, true), clen = view.getUint16(at + 32, true), local = view.getUint32(at + 42, true);
     const name = decoder.decode(bytes.subarray(at + 46, at + 46 + nlen));
+    const crc = view.getUint32(at + 16, true);
     at += 46 + nlen + elen + clen;
     if (!want(name, usize)) continue;
     if (local + 30 > bytes.length) throw new Error('bad_zip');
     const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+    if (start + csize > bytes.length || (method === 0 && csize !== usize)) throw new Error('bad_zip');
+    if (method !== 0 && method !== 8) throw new Error('unsupported_zip');
+    remaining -= usize;
+    if (remaining < 0) throw new Error('zip_too_large');
     const raw = bytes.subarray(start, start + csize);
-    const data = method === 0 ? raw : method === 8 ? await inflate(raw) : null;
-    if (data) found.push([name, data]);
+    const data = method === 0 ? raw : await inflate(raw, usize);
+    if (crc32(data) !== crc) throw new Error('bad_zip');
+    found.push([name, data]);
   }
   return found;
 }
@@ -281,12 +324,7 @@ export async function zipEntries(buffer, want, limit = 2000) {
  * Returns { brain, found: [{ path, findings }] }. The brain is already without the flagged text; `found` says what was removed.
  */
 export async function importZip(buffer, { keepWording = false } = {}) {
-  let total = 0;
-  const entries = await zipEntries(buffer, (name, size) => {
-    if (!name.endsWith('.md') || name.startsWith('__MACOSX/') || size > 400_000) return false;
-    total += size; if (total > MAX_BYTES) throw new Error('brain_too_large');
-    return true;
-  });
+  const entries = await zipEntries(buffer, name => name.endsWith('.md') && !name.startsWith('__MACOSX/'));
   const decoder = new TextDecoder('utf-8');
   const texts = entries.map(([name, data]) => [name, decoder.decode(data)]);
   // Drop one shared top folder ("KOBO Brain/", "brain/").
@@ -297,7 +335,9 @@ export async function importZip(buffer, { keepWording = false } = {}) {
   const brain = { files: {}, company: '' }; const found = [];
   for (const [name, text] of texts) {
     const path = prefix ? name.slice(prefix.length) : name;
-    if (!PATH.test(path) || path === 'README.md' || Object.keys(brain.files).length >= MAX_FILES - 1) continue;
+    if (!PATH.test(path) || path === 'README.md') continue;
+    if (Object.hasOwn(brain.files, path)) throw new Error('duplicate_path');
+    if (Object.keys(brain.files).length >= MAX_FILES - 1) throw new Error('brain_full');
     const findings = put(brain, path, text, 'import', keepWording);
     if (findings.length) found.push({ path, findings });
   }

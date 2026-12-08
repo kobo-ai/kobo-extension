@@ -1,6 +1,6 @@
 # KOBO Brain — Privacy policy (draft)
 
-Last updated: 23 November 2026. Draft for review by counsel before publication. Items in [brackets] must be filled in.
+Last updated: 8 December 2026. Draft for review by counsel before publication. Items in [brackets] must be filled in.
 
 **Who is responsible:** [legal entity, address], contact: [e-mail].
 
@@ -8,11 +8,13 @@ Last updated: 23 November 2026. Draft for review by counsel before publication. 
 
 **What is stored, and where:** Your notes ("the brain"), their scan status and the scan log are stored by your Chrome browser on your device, in the extension's local storage. They are not synced to a Google account by the extension and are not sent to us or to anyone else.
 
-**What is read from web pages:** Only when you choose "Save to KOBO brain": the text you marked in the active tab, and how that text is styled, in order to separate visible text from hidden text. The page address and title are stored with the note as its source. Nothing else on the page, and no other tab, is read.
+**What is read from web pages:** Only when you choose "Save to KOBO brain": the text you marked in the active tab, and how that text is styled, in order to separate visible text from hidden text. The page address and title are stored with the note as its source. Web captures retain the full HTTP(S) source address including its query and fragment, with embedded login credentials removed. A pending selection is staged in local storage during review. Cancelling it clears the staged selection. Completed scans can record excerpts in the local scan history.
 
 **Folders and files:** "Scan a folder" and "Import" read only the folder or file you pick in the browser's own dialog. Files are read on your device and are not changed or uploaded.
 
 **Network:** The extension makes no network requests.
+
+**Optional Claude Desktop connector:** The separately installed connector can share content from your selected folder with Claude when a tool is called. It starts read-only. You can enable writes in its settings.
 
 **Feedback:** "Give feedback" opens your own e-mail program with a draft. What you send is your decision and reaches us as ordinary e-mail.
 
