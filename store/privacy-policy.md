@@ -14,7 +14,7 @@ Last updated: 8 December 2026. Draft for review by counsel before publication. I
 
 **Network:** The extension makes no network requests.
 
-**Optional Claude Desktop connector:** The separately installed connector can share content from your selected folder with Claude when a tool is called. It starts read-only. You can enable writes in its settings.
+**Optional Claude Desktop connector:** “Download for Claude” creates a personal installer on the device containing your saved Markdown pages. Anyone who receives this file can read the pages. The snapshot connector can list and read the included pages, and Claude receives the content returned by those tools. The separate folder connector can read files in the folder you select and can write when you enable that option.
 
 **Feedback:** "Give feedback" opens your own e-mail program with a draft. What you send is your decision and reaches us as ordinary e-mail.
 

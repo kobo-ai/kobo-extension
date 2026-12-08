@@ -1,4 +1,5 @@
 // KOBO Brain page: the same Markdown files as a graph (Brain), as readable pages (Wiki), and the scan record (Trust).
+import { claudeInstaller } from './lib/claude.js';
 import * as B from './lib/brain.js';
 import * as T from './lib/trust.js';
 import * as F from './lib/folder.js';
@@ -338,15 +339,26 @@ function setPaused(on) { $('pause').setAttribute('aria-pressed', String(on)); $(
 $('new-note').addEventListener('click', () => newNote());
 $('export').addEventListener('click', () => download(B.exportZip(brain), 'kobo-brain.zip'));
 $('claude').addEventListener('click', () => {
-  const downloadURL = 'https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-brain.mcpb';
+  const count = paths().length;
+  const status = el('p', { class: 'muted', role: 'status' });
+  const button = el('button', { type: 'button', class: 'btn primary', text: 'Download for Claude' });
+  button.disabled = !count;
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    status.textContent = 'Preparing your installer…';
+    try {
+      const file = await claudeInstaller(brain);
+      download(file, 'KOBO Brain.mcpb');
+      status.textContent = 'Open KOBO Brain.mcpb from your downloads and click Install in Claude Desktop.';
+    } catch (error) {
+      status.textContent = error.message || 'The installer could not be prepared. Please try again.';
+    } finally { button.disabled = false; }
+  });
   sheet($('sheet'), { title: 'Connect Claude Desktop',
-    body: [el('ol', {}, el('li', { text: 'Export your brain and unzip it into Documents.' }),
-      el('li', {}, el('a', { href: downloadURL, target: '_blank', rel: 'noreferrer', text: 'Download the Claude connector' }),
-        ' while signed in to GitHub. Open the .mcpb file in Claude Desktop.'),
-      el('li', { text: 'Select the extracted folder containing README.md and enable the connector. Ask Claude to list your KOBO files.' })),
-      el('p', { class: 'muted', text: 'Claude reads this exported copy. Import it back into Chrome to bring over later edits.' })],
-    actions: [...(paths().length ? [{ label: 'Export brain', run: () => download(B.exportZip(brain), 'kobo-brain.zip') }] : []),
-      { label: 'Done', run: close => close() }] });
+    intro: count ? `Your installer will include a read-only copy of all ${plural(count, 'page')}. Anyone with the file can read those pages.`
+      : 'Save your first note in KOBO, then connect Claude.',
+    body: [button, status],
+    actions: [{ label: 'Close', run: close => close() }] });
 });
 $('import').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) importFile(file); });

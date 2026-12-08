@@ -4,7 +4,7 @@ KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Ope
 
 ## Install in Chrome
 
-1. Download the [Chrome extension ZIP](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-extension.zip) while signed in to GitHub with access to this private repository.
+1. Download the [Chrome extension ZIP](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-extension.zip).
 2. Unzip it somewhere permanent. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose the extracted folder containing `manifest.json`. From a source checkout, choose `extension/`.
 3. Pin **KOBO Brain** and open it. Start your own brain or explore the example company. When updating an unpacked installation, export your brain, update the files in the same folder and click **Reload** in Chrome.
 
@@ -22,12 +22,16 @@ Choose **Export .zip** for a portable copy of the Markdown pages. Open it in an 
 
 ## Connect Claude Desktop
 
-1. In KOBO, choose **Connect Claude Desktop → Export brain**. Unzip the export somewhere permanent, for example in Documents.
-2. Download the [Claude Desktop installer](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-brain.mcpb) and open the `.mcpb` in Claude Desktop. Use a Claude Desktop version that supports local extensions with the UV runtime. Your organization may manage local extensions. The first launch needs internet access to install the locked Python dependencies.
-3. In the installer, choose the extracted **KOBO Brain** folder containing `README.md`. Leave **Allow writing notes** off for read-only access. Enable the connector.
-4. In a new Claude chat, ask **“List the files in my KOBO brain and read its README.”** The connector exposes overview, read, write, export, text scan, and source-read tools. Claude receives the content returned by the tools it calls. The connector supports up to 200 Markdown files and 64 MB of text in the selected folder.
+1. In KOBO, choose **Connect Claude Desktop → Download for Claude**.
+2. Open **KOBO Brain.mcpb** from your downloads and approve the installation in Claude Desktop.
 
-Chrome and the connector use separate copies. To bring Claude’s edits back into Chrome, zip the folder and import it. To move newer Chrome notes to Claude, export again. If both copies changed, reconcile the Markdown files before replacing either copy. If Claude lists an empty brain, check that you selected the folder containing the Markdown files.
+In a new Claude chat, ask **“What’s in my KOBO brain?”** The installer contains a read-only copy of all your saved pages at the time of download. Anyone with the installer can read those pages. Chrome prepares it on your device. Claude receives page content when it calls the connector. To refresh the copy, download a new installer and install it again. If Claude already has the snapshot and asks you to remove it first, remove **KOBO Brain Snapshot** in Claude’s extension settings and open the new file.
+
+Both installers require Claude Desktop with local UV extension support. First launch needs internet access to install the Python dependencies. An administrator may manage local extensions on a work device.
+
+### Let Claude edit a folder
+
+For editable Markdown files, choose **Export .zip** in Chrome and unzip the brain. Open the [folder connector](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-brain.mcpb), choose the folder containing `README.md`, and turn on **Allow writing notes**. This optional connector supports up to 200 pages and 64 MB of text. To bring edits back into Chrome, zip the folder and import it. If both copies changed, reconcile the files before replacing either copy.
 
 ## Scanner coverage
 

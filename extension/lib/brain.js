@@ -245,6 +245,10 @@ function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i+
 
 export function exportZip(brain, folder = 'KOBO Brain') {
   const entries = Object.keys(brain.files).sort().map((path) => ({ name: encoder.encode(`${folder}/${path}`), data: encoder.encode(brain.files[path].text) }));
+  return writeZip(entries);
+}
+
+export function writeZip(entries) {
   const parts = []; const central = []; let offset = 0;
   const now = new Date(); const time = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
   const date = ((now.getFullYear() - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();

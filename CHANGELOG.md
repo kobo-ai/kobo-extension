@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1 · 8 December 2026
+
+- Download a personal Claude Desktop installer directly from KOBO. It includes a read-only copy of the saved pages and opens without asking for a folder.
+- Keep the separate folder connector available for users who want Claude to edit Markdown.
+
 ## 0.3.0 · 8 December 2026
 
 - Save source URLs with web captures and choose custom filing folders.
