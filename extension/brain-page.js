@@ -1,4 +1,4 @@
-import { dealIndex, dealWiki, sourceWiki, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
+import { dealPath, dealIndex, dealWiki, sourceWiki, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
 import { DEALS_KEY, currentStage, stageSummary, loadDeals } from './lib/deals.js';
 import { setupDealReview } from './lib/deal-review.js';
 import { setupDrive } from './lib/drive-ui.js';
@@ -12,7 +12,7 @@ import { wordmark } from './lib/mark.js';
 import { categoryPicker, el, renderFile, download, when, sheet } from './lib/ui.js';
 import { playScan, settle, findingList } from './lib/scanview.js';
 
-// Where "Give feedback" sends the user's own e-mail. The extension itself sends nothing.
+// Where "Feedback" sends the user's own e-mail. The extension itself sends nothing.
 const FEEDBACK_TO = 'team@kobonow.com';
 const VERSION = chrome.runtime.getManifest().version;
 const $ = (id) => document.getElementById(id);
@@ -20,7 +20,11 @@ const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } cat
 
 let brain = { files: {}, company: '' };
 let view = 'brain';
-const dealReview = setupDealReview($('deals'), $('sheet'), () => brain);
+const dealReview = setupDealReview($('deals'), $('sheet'), () => brain, {
+  openPage: openWiki,
+  selectDeal: () => setView('deals'),
+  showBrain: showOnGraph,
+});
 let dealGraph = dealIndex([]);
 let open = null;
 let editing = false;
@@ -40,17 +44,32 @@ const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 function blink() { graph.blink(); brand.classList.remove('blink-now'); void brand.offsetWidth; brand.classList.add('blink-now'); setTimeout(() => brand.classList.remove('blink-now'), 700); }
 
 // ---- drawing ---------------------------------------------------------
-function setView(next) {
-  if (next === 'deals') history.replaceState(null, '', '#deals');
-  else if (location.hash === '#deals') history.replaceState(null, '', location.pathname);
+function setView(next, mode = 'push') {
+  let route = next;
+  if (next === 'wiki' && open) route = encodeURI(open);
+  if (next === 'brain' && open) route = 'brain?at=' + encodeURIComponent(open);
+  const dealId = next === 'deals' && dealReview.currentDeal()?.id;
+  if (dealId) {
+    const params = new URLSearchParams({ id: dealId });
+    if (dealReview.stageId()) params.set('stage', dealReview.stageId());
+    route = 'deals?' + params;
+  }
+  if (location.hash !== '#' + route) {
+    history[mode === 'replace' ? 'replaceState' : 'pushState'](null, '', '#' + route);
+  }
+  $('stage').dataset.view = next;
+  $('library-menu').setAttribute('aria-expanded', 'false');
   view = next; pref.set('kobo.view', next);
-  for (const tab of document.querySelectorAll('.seg button')) tab.setAttribute('aria-selected', String(tab.dataset.view === view));
+  for (const tab of document.querySelectorAll('.seg button')) {
+    tab.setAttribute('aria-selected', String(tab.dataset.view === view));
+    tab.tabIndex = tab.dataset.view === view ? 0 : -1;
+  }
   $('graph').hidden = view !== 'brain'; $('wiki').hidden = view !== 'wiki'; $('trust').hidden = view !== 'trust';
   $('tools-brain').hidden = view !== 'brain'; $('tools-wiki').hidden = view !== 'wiki' || !open;
   $('deals').hidden = view !== 'deals';
-  $('stats').hidden = view === 'deals';
+  $('stats').hidden = view !== 'brain';
   $('welcome').hidden = view === 'deals' || paths().length > 0 || dealGraph.deals > 0 || !$('kickoff').hidden;
-  if (view === 'deals') dealReview.refresh().catch(err => fail(err.message));
+  if (view === 'deals') dealReview.render();
   if (view === 'wiki') renderWiki();
   if (view === 'trust') renderTrust();
 }
@@ -67,14 +86,14 @@ function sidebar() {
     if (note) {
       if (query && [note.title, note.text, note.url].some(text => text?.toLowerCase().includes(query))) {
         visibleDeals++;
-        list.append(el('li', {}, el('button', { type: 'button', class: 'file-row col', onclick: () => openWiki(path) },
+        list.append(el('li', {}, el('button', { type: 'button', class: 'file-row col' + (path === open ? ' is-open' : ''), onclick: () => openWiki(path) },
           el('b', { text: note.title }), el('span', { text: deal.name + ' · ' + page.ref }))));
       }
       continue;
     }
     if (query && !(deal.name + ' ' + stageSummary(deal)).toLowerCase().includes(query)) continue;
     visibleDeals++;
-    list.append(el('li', {}, el('button', { type: 'button', class: 'file-row', onclick: () => openWiki(path) },
+    list.append(el('li', {}, el('button', { type: 'button', class: 'file-row' + (path === open ? ' is-open' : ''), onclick: () => openWiki(path) },
       el('b', { text: deal.name }), el('span', { text: currentStage(deal).name }))));
   }
   if (query) {
@@ -110,20 +129,20 @@ function draw({ highlight = open } = {}) {
   sidebar();
   const empty = paths().length === 0;
   $('welcome').hidden = view === 'deals' || !empty || dealGraph.deals > 0 || !$('kickoff').hidden;
-  if (view === 'deals') dealReview.refresh().catch(err => fail(err.message));
+  if (view === 'deals') dealReview.render();
   $('export').disabled = empty;
   $('new-note').disabled = empty && !dealGraph.deals;
-  $('new-note').textContent = empty && dealGraph.deals ? 'Start your own brain' : '+ New note';
+  $('new-note').textContent = empty && dealGraph.deals ? 'Create a brain' : '+ New note';
   if (view === 'wiki') renderWiki();
   if (view === 'trust') renderTrust();
 }
 
 // ---- wiki ------------------------------------------------------------
-function openWiki(path) {
-  if (!brain.files[path] && !dealGraph.pages.has(path)) return;
+function openWiki(path, mode = 'push') {
+  if (!Object.hasOwn(brain.files, path) && !dealGraph.pages.has(path)) return;
   open = path; editing = false; graph.select(path);
-  try { history.replaceState(null, '', '#' + encodeURI(path)); } catch { /* optional */ }
-  sidebar(); setView('wiki'); $('wiki').scrollTop = 0;
+  sidebar(); setView('wiki', mode); $('wiki').scrollTop = 0;
+  $('wiki').focus({ preventScroll: true });
 }
 
 function trustBadge(file) {
@@ -139,26 +158,26 @@ function renderWiki() {
   const page = dealGraph.pages.get(open);
   $('edit').hidden = Boolean(page);
   if (page) {
-    $('tools-wiki').hidden = view !== 'wiki';
-    host.replaceChildren(page.note ? sourceWiki(page, openWiki) : dealWiki(page, openWiki, id => {
+    $('tools-wiki').hidden = true;
+    host.replaceChildren(page.note ? sourceWiki(page, openWiki, showOnGraph, dealReview) : dealWiki(page, openWiki, id => {
       dealReview.pick(id);
       setView('deals');
-    }, dealReview));
+    }, dealReview, showOnGraph));
     return;
   }
-  if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Choose a file on the left, search, or click a dot in the brain.' }))); return; }
+  if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Open a library item or a Brain node.' }))); return; }
   const inner = el('div', { class: 'wiki-in' });
   if (editing) {
     const area = el('textarea', { class: 'raw', 'aria-label': 'Markdown of ' + open, spellcheck: 'false' }); area.value = file.text;
     inner.append(el('p', { class: 'eyebrow', text: 'Editing · ' + open }), area,
-      el('p', { class: 'muted', text: 'Plain Markdown. Link pages with [[folder/name]]. Your changes are scanned before they are stored.' }),
+      el('p', { class: 'muted', text: 'Link pages with [[folder/name]]. KOBO scans edits on save.' }),
       el('div', { class: 'row' }, el('button', { class: 'btn primary', type: 'button', onclick: () => saveEdit(area.value) }, 'Save'), el('button', { class: 'btn', type: 'button', onclick: () => { editing = false; renderWiki(); } }, 'Cancel')));
     host.replaceChildren(inner); area.focus(); return;
   }
   inner.append(trustBadge(file), renderFile(open, file.text, { exists: (p) => p in brain.files, onOpen: openWiki }));
   const back = B.backlinks(brain, open);
   inner.append(el('h4', { class: 'sec', text: `Linked from · ${back.length}` }));
-  if (!back.length) inner.append(el('p', { class: 'muted', text: 'No other page links here yet.' }));
+  if (!back.length) inner.append(el('p', { class: 'muted', text: 'No backlinks yet.' }));
   else inner.append(el('div', { class: 'back' }, ...back.map((b) => el('button', { class: 'bk', type: 'button', onclick: () => openWiki(b.path) }, el('b', { text: B.titleOf(brain, b.path) }), el('span', { text: b.path === 'README.md' ? 'index' : `${b.path.includes('/') ? b.path.split('/')[0] + '/ · ' : ''}${b.line}` })))));
   host.replaceChildren(inner); host.scrollTop = 0;
 }
@@ -173,12 +192,12 @@ async function review({ title, subject, checks, findings, saveLabel = 'Save with
   let decide;
   const decision = new Promise((resolve) => { decide = resolve; });
   const close = sheet($('sheet'), { title, body: [host, after], actions: [] });
-  const total = await playScan(host, checks, { title: 'Scanning before it is stored', subject });
+  const total = await playScan(host, checks, { title: 'Checking text', subject });
   if (!total) { await new Promise((r) => setTimeout(r, 650)); close(); settle(); return 'clean'; }
   const wording = findings.filter((f) => f.check === 'instruction').length; const hidden = findings.length - wording;
-  const explain = hidden && wording ? 'The scan found text a person does not see, and wording that reads like an instruction to an AI. Hidden text is always left out. The wording is visible, so you decide.'
-    : hidden ? 'The scan found text a person does not see. An AI reading your brain would read it. It is left out.'
-      : 'This wording reads like an instruction to an AI. The rule can be wrong: if it is your own sentence, keep it.';
+  const explain = hidden && wording ? 'KOBO removes hidden text. Choose whether to keep the visible AI instructions.'
+    : hidden ? 'KOBO removes hidden text before saving.'
+      : 'This may be an AI instruction. Keep it if you intended to save it.';
   after.append(el('p', { text: explain }), findingList(findings), ...(extra ? [extra] : []),
     el('div', { class: 'row' }, el('button', { class: 'btn primary', type: 'button', onclick: () => decide('clean') }, hidden && !wording ? saveLabel.replace('flagged', 'hidden') : saveLabel),
       wording ? el('button', { class: 'btn', type: 'button', onclick: () => decide('keep') }, keepLabel) : null, el('button', { class: 'btn', type: 'button', onclick: () => decide(false) }, cancelLabel)));
@@ -214,7 +233,7 @@ function newNote(preset = {}) {
     const read = F.readHtml(html); pasted = pasted.concat(read.hidden).slice(0, 30);
     if (read.hidden.length) { e.preventDefault(); document.execCommand('insertText', false, read.text); hint.textContent = `${plural(read.hidden.length, 'hidden piece')} in the copied page left out. The scan will list them.`; }
   });
-  const close = sheet($('sheet'), { title: 'New note', intro: 'Type or paste. It is scanned before it is stored.', body: [
+  const close = sheet($('sheet'), { title: 'New note', intro: 'KOBO scans your note on save.', body: [
     el('div', { class: 'field' }, el('label', { for: 'n-type', text: 'File under' }), type, picker.input),
     el('div', { class: 'field' }, el('label', { for: 'n-title', text: 'Title' }), title),
     el('div', { class: 'field' }, el('label', { for: 'n-text', text: 'Text' }), text), hint],
@@ -290,7 +309,7 @@ async function trySample() {
 // ---- folder scan -----------------------------------------------------
 async function folderScan(list, name) {
   const status = el('p', { class: 'muted', text: 'Reading the folder…' });
-  const shut = sheet($('sheet'), { title: 'Scanning a folder', intro: 'Read only. Nothing in the folder is changed and nothing leaves this computer.', body: [status] });
+  const shut = sheet($('sheet'), { title: 'Scanning a folder', intro: 'Read-only scan on this device.', body: [status] });
   document.body.classList.add('scanning');
   let report;
   try { report = await F.scanFolder(list, (done, total) => { status.textContent = `Checked ${done} of ${total} files…`; }); }
@@ -357,27 +376,60 @@ async function renderTrust() {
   const host = $('trust'); const inner = el('div', { class: 'trust-in' });
   const files = paths().filter((p) => p !== 'README.md');
   const count = (state) => files.filter((p) => B.trust(brain.files[p]) === state).length;
-  inner.append(el('p', { class: 'eyebrow', text: 'Trust filter' }), el('h2', { text: 'Everything that enters the brain is scanned first' }),
-    el('p', { text: 'Web pages, documents and pasted text can carry words a person cannot see but an AI would read. Before anything is stored, KOBO checks it and shows you what it found. The check runs in this browser, with a fixed list of rules and no AI.' }),
+  inner.append(el('h1', { text: 'Trust checks' }),
+    el('p', { text: 'Local rules check for hidden text and instructions aimed at AI.' }),
     el('div', { class: 'tiles' }, el('div', { class: 'tile' }, el('b', { text: String(count('scanned') + count('cleaned')) }), el('span', { text: 'files scanned' })), el('div', { class: 'tile cleaned' }, el('b', { text: String(count('cleaned')) }), el('span', { text: 'had hidden text removed' })), el('div', { class: 'tile' }, el('b', { text: String(count('unscanned')) }), el('span', { text: 'not scanned yet' }))),
-    el('div', { class: 'row' }, el('button', { class: 'btn primary', id: 'scan-brain', type: 'button', onclick: scanBrain, ...(files.length ? {} : { disabled: '' }) }, 'Scan brain'), el('button', { class: 'btn', id: 'scan-folder', type: 'button', onclick: pickFolder }, 'Scan a folder'), el('button', { class: 'btn', id: 'try-sample', type: 'button', onclick: trySample }, 'Try it with a sample')),
-    el('h4', { class: 'sec', text: 'The four checks' }),
+    el('div', { class: 'row' }, el('button', { class: 'btn primary', id: 'scan-brain', type: 'button', onclick: scanBrain, ...(files.length ? {} : { disabled: '' }) }, 'Scan brain'), el('button', { class: 'btn', id: 'scan-folder', type: 'button', onclick: pickFolder }, 'Scan a folder'), el('button', { class: 'btn', id: 'try-sample', type: 'button', onclick: trySample }, 'Try a sample')),
+    el('h4', { class: 'sec', text: 'Checks' }),
     el('ul', { class: 'chk-list is-static' }, ...T.CHECKS.map((c) => el('li', { class: 'chk is-ok' }, el('span', { class: 'chk-mark', text: '✓' }), el('span', { class: 'chk-label' }, el('b', { text: c.label }), el('small', { text: c.hint + (c.id === 'styling' ? ' · on web pages, copied page content, .html and .docx' : ' · on all text') })), el('span')))),
-    el('p', { class: 'muted', text: 'This is a list of known tricks, not a guarantee. New wording, or text inside images, is not caught. “Scanned” means these checks ran, not that the content is safe.' }),
+    el('p', { class: 'muted', text: '“Scanned” means the checks ran. They can miss new wording and text in images.' }),
     el('h4', { class: 'sec', text: `Scan log · ${entries.length}` }));
-  if (!entries.length) inner.append(el('p', { class: 'muted', text: 'No scans yet. Save something, or try the sample.' }));
+  if (!entries.length) inner.append(el('p', { class: 'muted', text: 'No scans yet.' }));
   else inner.append(el('ul', { class: 'log' }, ...entries.slice(0, 100).map((e) => el('li', { class: e.found ? 'found' : '' },
     el('div', { class: 'top' }, el('b', {}, e.title || e.source, e.sample ? el('span', { class: 'sample', text: 'sample' }) : null), el('span', { class: 'meta', text: `${e.source}${e.origin ? ' · ' + e.origin : ''} · ${when(e.at)}` })),
     el('p', { class: 'dec', text: e.decision }), e.findings && e.findings.length ? el('details', {}, el('summary', { class: 'muted', text: `What was found (${e.findings.length})` }), findingList(e.findings, 12)) : null))),
-    el('div', { class: 'row' }, el('button', { class: 'quiet', type: 'button', onclick: async () => { await T.clearLog(); renderTrust(); } }, 'Clear log'), el('span', { class: 'muted', text: 'The log is kept on this computer only.' })));
+    el('div', { class: 'row' }, el('button', { class: 'quiet', type: 'button', onclick: async () => { await T.clearLog(); renderTrust(); } }, 'Clear log'), el('span', { class: 'muted', text: 'Stored on this device.' })));
   host.replaceChildren(inner);
 }
 
 // ---- wiring ----------------------------------------------------------
-for (const tab of document.querySelectorAll('.seg button')) tab.addEventListener('click', () => setView(tab.dataset.view));
+for (const tab of document.querySelectorAll('.seg button')) tab.addEventListener('click', () => {
+  if (view === 'deals' && ['brain', 'wiki'].includes(tab.dataset.view)) {
+    const deal = dealReview.currentDeal();
+    if (deal) {
+      open = dealPath(deal);
+      graph.select(open);
+      sidebar();
+    }
+  }
+  const page = dealGraph.pages.get(open);
+  if (tab.dataset.view === 'deals' && ['wiki', 'brain'].includes(view) && page) dealReview.pick(page.deal.id);
+  setView(tab.dataset.view);
+});
+document.querySelector('.seg').addEventListener('keydown', event => {
+  const tabs = [...event.currentTarget.querySelectorAll('[role=tab]')];
+  const index = tabs.indexOf(event.target);
+  const target = { ArrowRight: index + 1, ArrowLeft: index - 1, Home: 0, End: tabs.length - 1 }[event.key];
+  if (index < 0 || target === undefined) return;
+  event.preventDefault();
+  const tab = tabs[(target + tabs.length) % tabs.length];
+  tab.focus();
+  tab.click();
+});
+$('library-menu').onclick = () => {
+  const toggle = $('library-menu');
+  toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
+};
 $('search').addEventListener('input', sidebar);
 $('edit').addEventListener('click', () => { editing = !editing; renderWiki(); });
-$('show-in-brain').addEventListener('click', () => { setView('brain'); graph.select(open); });
+function showOnGraph(path) {
+  open = path; editing = false;
+  setView('brain');
+  graph.select(path);
+  sidebar();
+  $('graph').focus({ preventScroll: true });
+}
+$('show-in-brain').addEventListener('click', () => showOnGraph(open));
 $('pause').addEventListener('click', () => { const on = $('pause').getAttribute('aria-pressed') !== 'true'; setPaused(on); });
 function setPaused(on) { $('pause').setAttribute('aria-pressed', String(on)); $('pause').textContent = on ? 'Resume motion' : 'Pause motion'; document.body.classList.toggle('motion-paused', on); graph.pause(on); pref.set('kobo.paused', on ? '1' : '0'); }
 $('new-note').addEventListener('click', () => {
@@ -397,13 +449,13 @@ $('claude').addEventListener('click', () => {
     try {
       const file = await claudeInstaller(brain);
       download(file, 'KOBO Brain.mcpb');
-      status.textContent = 'Open KOBO Brain.mcpb from your downloads and click Install in Claude Desktop.';
+      status.textContent = 'Open KOBO Brain.mcpb and click Install in Claude Desktop.';
     } catch (error) {
       status.textContent = error.message || 'The installer could not be prepared. Please try again.';
     } finally { button.disabled = false; }
   });
   sheet($('sheet'), { title: 'Connect Claude Desktop',
-    intro: count ? `Your installer will include a read-only copy of all ${plural(count, 'page')}. Anyone with the file can read those pages.`
+    intro: count ? `The installer includes a read-only copy of all ${plural(count, 'page')}. Anyone with the file can read it.`
       : 'Save your first note in KOBO, then connect Claude.',
     body: [button, status],
     actions: [{ label: 'Close', run: close => close() }] });
@@ -459,8 +511,11 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (changes[DEALS_KEY]) {
     const previous = dealGraph.pages.get(open);
     dealGraph = dealIndex(changes[DEALS_KEY].newValue || []);
-    if (previous?.note && !dealGraph.pages.has(open) && dealGraph.pages.has(previous.parent)) openWiki(previous.parent);
-    if (open?.startsWith('@deals/') && !dealGraph.pages.has(open)) open = null;
+    if (previous && !dealGraph.pages.has(open)) {
+      open = dealGraph.pages.has(previous.parent) ? previous.parent : null;
+      setView(view === 'wiki' && !open ? 'brain' : view, 'replace');
+    }
+    if (view === 'deals' && new URLSearchParams(location.hash.split('?')[1]).has('id')) setView('deals', 'replace');
     draw();
   }
   if (!changes['kobo.brain']) return;
@@ -476,8 +531,22 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
 brain = await B.load();
 dealGraph = dealIndex(await loadDeals());
 setPaused(pref.get('kobo.paused', '0') === '1');
-const wanted = decodeURI(location.hash.slice(1));
+function restoreRoute() {
+  let route;
+  try { route = decodeURI(location.hash.slice(1)); } catch { route = 'brain'; }
+  if (!route) route = pref.get('kobo.view', 'brain');
+  const validPage = path => Object.hasOwn(brain.files, path) || dealGraph.pages.has(path);
+  if (validPage(route)) { openWiki(route, 'replace'); return; }
+  const [next, query] = location.hash.slice(1).split('?');
+  const params = new URLSearchParams(query);
+  editing = false;
+  open = next === 'brain' && validPage(params.get('at')) ? params.get('at') : null;
+  if (next === 'deals' && params.has('id')) dealReview.pick(params.get('id'), params.get('stage'));
+  sidebar(); graph.select(open);
+  const target = next || route;
+  setView(['wiki', 'deals', 'trust'].includes(target) ? target : 'brain', 'replace');
+}
+await dealReview.refresh();
 draw();
-if (wanted === 'deals' || (!wanted && pref.get('kobo.view', 'brain') === 'deals')) setView('deals');
-else if (wanted && (brain.files[wanted] || dealGraph.pages.has(wanted))) openWiki(wanted); else setView(['brain', 'wiki', 'trust'].includes(pref.get('kobo.view', 'brain')) && paths().length ? pref.get('kobo.view', 'brain') : 'brain');
-window.addEventListener('hashchange', () => { const target = decodeURI(location.hash.slice(1)); if (target && target !== open && (brain.files[target] || dealGraph.pages.has(target))) openWiki(target); });
+restoreRoute();
+window.addEventListener('hashchange', restoreRoute);

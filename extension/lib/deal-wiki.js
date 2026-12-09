@@ -2,6 +2,10 @@ import { slug, sourceURL, links, trust, stats } from './brain.js';
 import { currentStage, stages } from './deals.js';
 import { el, summary } from './ui.js';
 
+export function dealPath(deal) {
+  return '@deals/' + deal.id + '/' + slug(deal.name) + '.md';
+}
+
 export function sourcePath(dealId, noteId) {
   return '@deals/' + dealId + '/sources/' + noteId + '.md';
 }
@@ -12,7 +16,7 @@ export function dealIndex(deals) {
   let sources = 0;
 
   for (const deal of deals) {
-    const path = '@deals/' + deal.id + '/' + slug(deal.name) + '.md';
+    const path = dealPath(deal);
     const page = { path, deal, kind: 'deal', label: deal.name, sources: [] };
     pages.set(path, page);
     edges.push(['README.md', path]);
@@ -47,13 +51,34 @@ export function graphSummary(brain, index) {
 
 const action = (label, run, cls = 'ghost') => el('button', { type: 'button', class: cls, text: label, onclick: run });
 
+export function dealTrail(deal, current, openWiki, showBrain, path = dealPath(deal)) {
+  const nav = el('nav', { class: 'deal-trail', 'aria-label': 'Breadcrumb' });
+  const separator = () => el('span', { 'aria-hidden': 'true', text: '/' });
+  nav.append(action('Brain', () => showBrain(path), 'trail-link'), separator());
+  if (current) nav.append(action(deal.name, () => openWiki(dealPath(deal)), 'trail-link'), separator());
+  nav.append(el('span', { 'aria-current': 'page', text: current || deal.name }));
+  return nav;
+}
+
 function sourceMeta(note) {
   const url = sourceURL(note.url);
 
   return [url ? new URL(url).hostname : 'Saved note', note.date].filter(Boolean).join(' · ');
 }
 
-export function dealWiki(page, openWiki, review, { editFields, addSource }) {
+export function sourceList(deal, openWiki) {
+  const list = el('ul', { class: 'evidence-list' });
+
+  for (const [i, note] of deal.notes.entries()) {
+    list.append(el('li', {}, el('button', { type: 'button', class: 'evidence-row', onclick: () => openWiki(sourcePath(deal.id, note.id)) },
+      el('span', { class: 'source-id', text: 'S' + (i + 1) }),
+      el('span', { class: 'evidence-title' }, el('strong', { text: note.title }), el('small', { text: sourceMeta(note) })),
+      el('span', { 'aria-hidden': 'true', text: '›' }))));
+  }
+  return list;
+}
+
+export function dealWiki(page, openWiki, review, { editFields, addSource }, showBrain) {
   const { deal, sources } = page;
   const current = currentStage(deal);
   const fields = el('section', { class: 'wiki-section' }, el('header', { class: 'evidence-heading' },
@@ -72,7 +97,7 @@ export function dealWiki(page, openWiki, review, { editFields, addSource }) {
 
       if (!point && stage !== current) continue;
       const source = point?.source && sources.find(item => item.note.id === point.source);
-      const value = el('dd', { class: point ? '' : 'muted' }, point?.value || 'Not recorded');
+      const value = el('dd', { class: point ? '' : 'muted' }, point?.value || '—');
 
       if (source) value.append(' ', action(source.ref, () => openWiki(source.path), 'cite'));
       rows.append(el('div', {}, el('dt', { text: name }), value));
@@ -81,25 +106,17 @@ export function dealWiki(page, openWiki, review, { editFields, addSource }) {
     fields.append(rows);
   }
 
-  const list = el('ul', { class: 'evidence-list' });
-
-  for (const source of sources) {
-    list.append(el('li', {}, el('button', { type: 'button', class: 'evidence-row', onclick: () => openWiki(source.path) },
-      el('span', { class: 'source-id', text: source.ref }),
-      el('span', { class: 'evidence-title' }, el('strong', { text: source.note.title }), el('small', { text: sourceMeta(source.note) })),
-      el('span', { 'aria-hidden': 'true', text: '›' }))));
-  }
-
   return el('article', { class: 'wiki-in deal-dossier' },
-    el('header', { class: 'dossier-head' }, el('div', {}, el('p', { class: 'eyebrow', text: 'Deal overview' }),
+    dealTrail(deal, null, openWiki, showBrain),
+    el('header', { class: 'dossier-head' }, el('div', {},
       el('h1', { text: deal.name }), el('p', { class: 'stage-status' }, 'Current stage ', el('strong', { text: current.name }))),
       action('Open deal review', () => review(deal.id), 'btn primary')),
     el('section', { class: 'wiki-section' }, el('header', { class: 'evidence-heading' },
       el('h2', {}, 'Sources ', el('span', { class: 'count', text: String(sources.length) })), action('Add source', () => addSource(deal))),
-      sources.length ? list : el('p', { class: 'muted', text: 'Save a call note, web passage or deck excerpt here.' })), fields);
+      sources.length ? sourceList(deal, openWiki) : el('p', { class: 'muted', text: 'No sources yet.' })), fields);
 }
 
-export function sourceWiki(page, openWiki) {
+export function sourceWiki(page, openWiki, showBrain, { editSource, removeSource }) {
   const { deal, note } = page;
   const url = sourceURL(note.url);
   const citations = [];
@@ -113,12 +130,13 @@ export function sourceWiki(page, openWiki) {
   }
 
   return el('article', { class: 'wiki-in deal-dossier' },
-    el('div', {}, action('‹ ' + deal.name, () => openWiki(page.parent), 'back-to-deal')),
-    el('header', { class: 'dossier-head' }, el('div', {}, el('p', { class: 'eyebrow', text: 'Deal source · ' + page.ref }),
-      el('h1', { text: note.title }), el('p', { class: 'muted', text: sourceMeta(note) }))),
+    dealTrail(deal, page.ref, openWiki, showBrain, page.path),
+    el('header', { class: 'dossier-head' }, el('div', {},
+      el('h1', { text: note.title }), el('p', { class: 'muted', text: sourceMeta(note) })), action('Edit source', () => editSource(deal, note))),
     el('section', { class: 'wiki-section' }, el('h2', { text: 'Saved evidence' }),
       el('p', { class: 'evidence-text', text: note.text }),
       url ? el('a', { href: url, target: '_blank', rel: 'noreferrer', class: 'original-source', text: 'Open original source ↗' }) : null),
     citations.length ? el('section', { class: 'wiki-section' }, el('h2', { text: 'Cited in stage data' }), el('dl', { class: 'fact-table' }, ...citations)) : null,
-    note.question ? el('section', { class: 'wiki-section' }, el('h2', { text: 'Next-call question' }), el('p', { text: note.question })) : null);
+    note.question ? el('section', { class: 'wiki-section' }, el('h2', { text: 'Next-call question' }), el('p', { text: note.question })) : null,
+    action('Remove source', () => removeSource(deal, note), 'quiet'));
 }

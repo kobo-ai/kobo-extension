@@ -28,12 +28,12 @@ async function run() {
     const manual = async (source, text) => {
       await btn('Add source').click();
       await page.getByLabel('Source name').fill(source);
-      await page.getByLabel('Deal note or excerpt').fill(text);
+      await page.getByLabel('Note or excerpt').fill(text);
       await btn('Save to deal').click();
-      await page.getByText('Notes and sources (1)', { exact: true }).waitFor();
+      await page.getByText('Sources (1)', { exact: true }).waitFor();
     };
     await page.goto(base + '/brain.html');
-    await btn('Start a deal review').click();
+    await btn('Review a deal').click();
     await create('Signal');
     await btn('Signal Screening').click();
     await btn('Add source').press('Enter');
@@ -41,14 +41,14 @@ async function run() {
     assert.ok(await dialog.evaluate(node => node.matches(':modal')));
     assert.ok(await page.getByLabel('Source name').evaluate(node => document.activeElement === node));
     assert.ok(await dialog.evaluate(node => {
-      document.querySelector('#show-in-brain').focus();
+      document.querySelector('[data-view=brain]').focus();
       return node.contains(document.activeElement);
     }));
     await page.keyboard.press('Escape');
     assert.ok(await btn('Add source').evaluate(node => document.activeElement === node));
     await btn('Add source').click();
     await page.getByLabel('Source name').fill('Call with founder');
-    await page.getByLabel('Deal note or excerpt').fill('We have 18 paying customers.');
+    await page.getByLabel('Note or excerpt').fill('We have 18 paying customers.');
     await btn('Save to deal').click();
     await page.locator('#wiki').getByRole('button', { name: /S1 Call with founder/ }).waitFor();
     await btn('Edit fields').click();
@@ -61,6 +61,11 @@ async function run() {
     await manual('Private Beta interview', 'Beta confidential annual revenue is 731.');
     const select = page.getByLabel('Selected deal');
     await select.selectOption({ label: 'Signal' });
+    const signalURL = page.url();
+    await page.goBack();
+    assert.equal(await select.locator('option:checked').innerText(), 'Signal Labs');
+    await page.goForward();
+    assert.equal(page.url(), signalURL);
     await page.reload();
     await page.getByText(/paying, how many are in pilots/).waitFor();
 
@@ -74,7 +79,14 @@ async function run() {
     await panel.getByText('Saved to Signal.', { exact: true }).waitFor();
     await panel.locator('.node.is-selected[data-kind=source]').waitFor();
     assert.equal(await panel.locator('.node.is-related[data-kind=deal]').count(), 1);
-    await page.getByText('Notes and sources (2)', { exact: true }).waitFor();
+    await page.getByText('Sources (2)', { exact: true }).waitFor();
+    for (const [label, heading] of [['Open source', 'March deck'], ['Open deal', 'Signal']]) {
+      const opened = ctx.waitForEvent('page');
+      await panel.getByRole('button', { name: label, exact: true }).click();
+      const tab = await opened;
+      await tab.getByRole('heading', { name: heading, exact: true }).waitFor();
+      await tab.close();
+    }
     assert.equal(await sw.evaluate(async () => (await chrome.storage.local.get('kobo.brain'))['kobo.brain']), undefined);
     // Bring a legacy Brain into this profile after the deals already exist.
     await page.evaluate(async () => {
@@ -106,7 +118,7 @@ async function run() {
     await page.getByRole('button', { name: 'Signal First call', exact: true }).click();
     const wiki = page.locator('#wiki');
     await wiki.getByText('18 paying accounts', { exact: false }).waitFor();
-    await btn('Show in brain').click();
+    await wiki.getByRole('navigation').getByRole('button', { name: 'Brain', exact: true }).click();
     assert.equal(await page.locator('.node.is-related[data-kind=source]').count(), 2);
     assert.equal(await page.locator('.node[data-kind=source]').count(), 3);
     await page.getByRole('button', { name: 'Open Call with founder · Source S1 for Signal', exact: true }).press('Enter');
@@ -114,13 +126,23 @@ async function run() {
     await wiki.getByText('18 paying accounts', { exact: true }).waitFor();
     await page.reload();
     await wiki.getByRole('heading', { name: 'Call with founder' }).waitFor();
-    await btn('‹ Signal').click();
+    await wiki.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Signal', exact: true }).click();
     await wiki.getByRole('button', { name: /S2 March deck/ }).click();
     assert.equal(await wiki.getByRole('link', { name: 'Open original source' }).getAttribute('href'), 'https://example.org/pilots?period=q1#detail');
-    await btn('‹ Signal').click();
+    const sourceURL = page.url();
+    await page.goBack();
+    await wiki.getByRole('heading', { name: 'Signal', exact: true }).waitFor();
+    await page.goForward();
+    assert.equal(page.url(), sourceURL);
+    await wiki.getByRole('navigation').getByRole('button', { name: 'Brain', exact: true }).click();
+    await page.reload();
+    await page.locator('#graph .node.is-selected[data-kind=source]').waitFor();
+    await page.goBack();
+    await wiki.getByRole('heading', { name: 'March deck' }).waitFor();
+    await wiki.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Signal', exact: true }).click();
     await wiki.getByRole('button', { name: 'S1', exact: true }).click();
     await wiki.getByRole('heading', { name: 'Cited in stage data' }).waitFor();
-    await btn('‹ Signal').click();
+    await wiki.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('button', { name: 'Signal', exact: true }).click();
     await btn('Open deal review').click();
     await page.reload();
     await btn('Disconnect folder').waitFor();
@@ -132,10 +154,10 @@ async function run() {
     assert.ok(!(await readMirror()).includes('Beta confidential'));
     await btn('Copy from brain').click();
     await page.getByLabel('Brain page').selectOption('notes/research.md');
-    assert.match(await page.getByLabel('Deal note or excerpt').inputValue(), /analyst reviewed/);
-    await page.getByLabel('Question for the next call (optional)').fill('Which of the pilots renewed?');
+    assert.match(await page.getByLabel('Note or excerpt').inputValue(), /analyst reviewed/);
+    await page.getByLabel('Next-call question (optional)').fill('Which of the pilots renewed?');
     await btn('Save to deal').click();
-    await page.getByText('Notes and sources (3)', { exact: true }).waitFor();
+    await page.getByText('Sources (3)', { exact: true }).waitFor();
     await btn('Export for Claude or ChatGPT').click();
     const preview = await page.locator('.deal-preview').textContent();
     const pending = page.waitForEvent('download');
@@ -165,18 +187,18 @@ async function run() {
     const other = await page.locator('.deal-preview').textContent();
     assert.ok(other.includes('Beta confidential') && !other.includes('18 paying') && !other.includes('period=q1'));
     await btn('Close').click();
-    await page.getByText('[S1] Private Beta interview', { exact: false }).click();
-    await btn('Edit note').click();
-    await page.getByLabel('Deal note or excerpt').fill('Revised figure after the call.');
+    await page.getByRole('button', { name: /S1 Private Beta interview/ }).click();
+    await btn('Edit source').click();
+    await page.getByLabel('Note or excerpt').fill('Revised figure after the call.');
     await btn('Save to deal').click();
-    await page.getByText('[S1] Private Beta interview', { exact: false }).click();
     await page.getByText('Revised figure after the call.', { exact: true }).waitFor();
-    await btn('Remove note').click(); await btn('Remove').click();
-    await page.getByText('Notes and sources (0)', { exact: true }).waitFor();
+    await btn('Remove source').click(); await btn('Remove').click();
+    await btn('Open deal review').click();
+    await page.getByText('Sources (0)', { exact: true }).waitFor();
     assert.equal(await btn('Export for Claude or ChatGPT').count(), 0);
     assert.equal(await page.locator('.node[data-kind=source]').count(), 3);
     await btn('Remove deal').click(); await btn('Remove').click();
-    await page.getByText('Notes and sources (3)', { exact: true }).waitFor();
+    await page.getByText('Sources (3)', { exact: true }).waitFor();
     await btn('Disconnect folder').click();
     await btn('Choose deal folder').waitFor();
     await btn('Diligence').click();
@@ -185,6 +207,12 @@ async function run() {
     assert.equal(await readMirror(), mirrored);
     await btn('First call').click();
     await page.getByText('18 paying accounts [S1]', { exact: true }).waitFor();
+    await btn('[S1]').click();
+    await wiki.getByRole('heading', { name: 'Call with founder' }).waitFor();
+    await page.goBack();
+    assert.equal(await btn('First call').getAttribute('aria-pressed'), 'true');
+    await page.reload();
+    assert.equal(await btn('First call').getAttribute('aria-pressed'), 'true');
     // An existing file belonging to a different deal must survive a mistaken folder choice.
     await create('Another company');
     await page.evaluate(() => {
@@ -193,6 +221,17 @@ async function run() {
     await btn('Choose deal folder').click();
     await page.getByText('Choose a separate folder for this deal.').waitFor();
     assert.equal(await readMirror(), mirrored);
+    await page.setViewportSize({ width: 375, height: 850 });
+    await btn('Library').click();
+    await page.getByRole('searchbox').fill('March deck');
+    await page.locator('#files').getByRole('button', { name: /March deck/ }).click();
+    await wiki.getByRole('heading', { name: 'March deck' }).waitFor();
+    assert.equal(await btn('Library').getAttribute('aria-expanded'), 'false');
+    assert.ok(await wiki.evaluate(node => node.scrollWidth <= node.clientWidth));
+    await page.getByRole('tab', { name: 'Deals' }).click();
+    assert.equal(await select.locator('option:checked').innerText(), 'Signal');
+    await page.getByRole('tab', { name: 'Deals' }).press('ArrowLeft');
+    await page.locator('#graph .node.is-selected[data-kind=deal]').waitFor();
     assert.deepEqual(errors, []);
     console.log('PASS deal capture, stages, Brain reflection, scoped export, live folder updates, disconnect and collision protection');
   } finally { await ctx.close(); await fs.rm(profile, { recursive: true, force: true }); }

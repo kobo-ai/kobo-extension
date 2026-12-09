@@ -15,7 +15,7 @@ async function run(extension, output) {
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
     const page = await context.newPage();
     await page.goto('chrome-extension://' + new URL(worker.url()).host + '/brain.html');
-    await page.getByRole('button', { name: 'See an example company' }).click();
+    await page.getByRole('button', { name: 'Explore a sample' }).click();
     await page.waitForSelector('.node');
     await page.evaluate(async () => {
       const B = await import('./lib/brain.js');

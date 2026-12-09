@@ -60,7 +60,7 @@ Use the public HTTPS address serving the extension-specific [privacy page](../ex
 
 ## Test instructions to paste
 
-1. Open KOBO Brain from Chrome’s extensions menu. Choose “See an example company.” Switch between Brain, Wiki and Trust. This part works without an account.
+1. Open KOBO Brain from Chrome’s extensions menu. Choose “Explore a sample.” Switch between Brain, Wiki and Trust. This part works without an account.
 2. On https://example.com, select a sentence. Right-click “Save to KOBO brain.” Give it the title “Store review,” choose a folder and save. Open the saved page in the wiki and follow its source link.
 3. Choose “Export .zip” to download the Markdown pages. “Connect Claude Desktop” → “Download for Claude” creates a separate snapshot installer locally.
 4. To test optional sync in the release build, use a Google account with Drive enabled in a signed-in Chrome profile. Choose “Google Drive sync” → “Connect Google Drive,” grant the requested permissions, and wait for “Saved to Drive.” Open the Google Doc and locate “Store review.”

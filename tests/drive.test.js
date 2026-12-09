@@ -70,7 +70,7 @@ async function run() {
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
     const page = await context.newPage();
     await page.goto(new URL('brain.html', worker.url()).href);
-    await page.getByRole('button', { name: 'See an example company' }).click();
+    await page.getByRole('button', { name: 'Explore a sample' }).click();
     await page.waitForSelector('.node');
     const state = () => worker.evaluate(async () => (await chrome.storage.local.get('kobo.drive'))['kobo.drive']);
     const remote = () => worker.evaluate(() => driveTest);
@@ -92,7 +92,7 @@ async function run() {
     await page.getByRole('button', { name: 'Sync now', exact: true }).click();
     await wait(async () => (await state())?.status === 'synced');
     assert.equal((await remote()).docs.length, 1, 'recover the created document when its first response is lost');
-    assert.equal(await page.getByRole('link', { name: /Open KOBO Brain/ }).getAttribute('href'), 'https://docs.google.com/document/d/doc-1/edit');
+    assert.equal(await page.getByRole('link', { name: 'Open Google Doc', exact: true }).getAttribute('href'), 'https://docs.google.com/document/d/doc-1/edit');
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     const update = title => page.evaluate(async title => {
       const B = await import('./lib/brain.js');

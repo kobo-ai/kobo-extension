@@ -1,3 +1,4 @@
+import { dealTrail, sourceList, sourcePath } from './deal-wiki.js';
 import { STATUS_KEY, connectFolder, disconnectFolder } from './deal-folder.js';
 import { el, download, sheet } from './ui.js';
 import { scanText } from './scan.js';
@@ -14,14 +15,19 @@ function excerpt(text) {
   return text.split('\n').filter(line => !/^## Links\s*$/i.test(line) && !linksOnly.test(line)).join('\n').trim();
 }
 
-export function setupDealReview(host, overlay, getBrain) {
+export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal, showBrain }) {
   let deals = [];
   let connection;
   let viewingStage;
   let selected = localStorage.getItem('kobo.selectedDeal');
   const error = el('p', { class: 'error', role: 'alert' });
   const active = () => deals.find(d => d.id === selected);
-  const pick = id => { viewingStage = null; selected = id; localStorage.setItem('kobo.selectedDeal', id); render(); };
+  function pick(id, stageId) {
+    selected = deals.find(d => d.id === id)?.id || deals[0]?.id;
+    viewingStage = stages.find(stage => stage.id === stageId)?.id;
+    if (selected) localStorage.setItem('kobo.selectedDeal', selected);
+    render();
+  }
 
   function form(title, fields, label, save) {
     const message = el('p', { class: 'error', role: 'alert' });
@@ -45,7 +51,7 @@ export function setupDealReview(host, overlay, getBrain) {
     const name = el('input', { type: 'text', maxlength: 100, required: '' });
     form('New deal', [field('Deal name', name)], 'Create deal', async () => {
       const id = await createDeal(name.value);
-      deals = await loadDeals(); pick(id);
+      deals = await loadDeals(); pick(id); selectDeal();
     });
   }
 
@@ -75,7 +81,7 @@ export function setupDealReview(host, overlay, getBrain) {
         date.value = today(file?.updated ? new Date(file.updated) : new Date());
       };
 
-      fields.push(field('Brain page', picker), el('p', { class: 'muted', text: 'Review the excerpt below. Only the text you save is copied into this deal.' }));
+      fields.push(field('Brain page', picker), el('p', { class: 'muted', text: 'Only the excerpt you save is copied.' }));
     }
 
     const keep = el('input', { type: 'checkbox' });
@@ -96,8 +102,8 @@ export function setupDealReview(host, overlay, getBrain) {
     if (fromBrain) fields[0].addEventListener('change', check);
     check();
     fields.push(field('Source name', title), field('Source date', date), field('Source URL (optional)', url),
-      field('Deal note or excerpt', body), field('Question for the next call (optional)', question), warning);
-    form((note ? 'Edit note' : 'Add source') + ' · ' + deal.name, fields, 'Save to deal', () =>
+      field('Note or excerpt', body), field('Next-call question (optional)', question), warning);
+    form((note ? 'Edit source' : 'Add source') + ' · ' + deal.name, fields, 'Save to deal', () =>
       saveDealNote(deal.id, { id: note?.id, pageTitle: note?.pageTitle, title: title.value, date: date.value, url: url.value.trim(), text: body.value, question: question.value }, keep.checked));
   }
 
@@ -140,7 +146,11 @@ export function setupDealReview(host, overlay, getBrain) {
     const steps = el('div', { class: 'deal-stages', 'aria-label': 'Investment stages' });
 
     for (const item of stages) {
-      const step = button(item.name, () => { viewingStage = item.id; render(); });
+      const step = button(item.name, () => {
+        viewingStage = item.id;
+        selectDeal();
+        host.querySelector('.deal-stages [aria-pressed=true]')?.focus();
+      });
       step.setAttribute('aria-pressed', String(stage === item));
 
       if (item === current) step.setAttribute('aria-current', 'step');
@@ -152,11 +162,13 @@ export function setupDealReview(host, overlay, getBrain) {
     for (const name of stage.fields) {
       const point = points[name];
       const index = deal.notes.findIndex(note => note.id === point?.source);
-      values.append(el('dt', { text: name }), el('dd', { text: (point?.value || '—') + (index < 0 ? '' : ' [S' + (index + 1) + ']') }));
+      const value = el('dd', { text: point?.value || '—' });
+      if (index >= 0) value.append(' ', el('button', { type: 'button', class: 'cite', text: '[S' + (index + 1) + ']', onclick: () => openPage(sourcePath(deal.id, point.source)) }));
+      values.append(el('dt', { text: name }), value);
     }
 
     return el('section', { class: 'review-section' }, el('h2', { text: 'Current stage · ' + current.name }), steps,
-      el('h3', { text: stage.name }), values, el('div', { class: 'row' }, button('Edit fields', () => editFields(deal, stage)),
+      stage === current ? null : el('h3', { text: stage.name + ' fields' }), values, el('div', { class: 'row' }, button('Edit fields', () => editFields(deal, stage)),
         stage === current ? null : button('Move to ' + stage.name, async () => {
           try { await moveDeal(deal.id, stage.id); } catch (err) { error.textContent = err.message; }
         })));
@@ -190,12 +202,12 @@ export function setupDealReview(host, overlay, getBrain) {
       el('details', own ? { open: '' } : {}, el('summary', { text: 'Set up Claude Desktop' }),
         el('p', {}, el('a', { href: 'assets/deal-review.mcpb', download: 'KOBO Deal Review.mcpb', text: 'Download the deal connector' }),
           ', open it in Claude Desktop and select the same folder. Install it once.'),
-        el('p', { text: 'In Claude, enable KOBO Deal Review and ask “Prepare my next founder call using KOBO.” Claude reads the latest saved brief when it uses the tool.' })));
+        el('p', { text: 'Enable KOBO Deal Review in Claude. Ask “Prepare my next founder call.”' })));
   }
 
   function preview(deal) {
     const brief = callBrief(deal);
-    sheet(overlay, { modal: true, title: 'Export next-call brief', intro: 'Review the complete file below, then attach it in Claude or ChatGPT.',
+    sheet(overlay, { modal: true, title: 'Export next-call brief', intro: 'Download this brief and attach it in Claude or ChatGPT.',
       body: [el('pre', { class: 'deal-preview', text: brief }), el('div', { class: 'row' },
         el('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noreferrer', text: 'Open Claude' }),
         el('a', { href: 'https://chatgpt.com/', target: '_blank', rel: 'noreferrer', text: 'Open ChatGPT' }))], actions: [
@@ -205,44 +217,41 @@ export function setupDealReview(host, overlay, getBrain) {
   }
 
   function confirmRemoval(title, action) {
-    sheet(overlay, { modal: true, title, actions: [{ label: 'Cancel', run: close => close() },
-      { label: 'Remove', run: async close => { try { await action(); close(); } catch (err) { close(); error.textContent = err.message; } } }] });
+    const message = el('p', { class: 'error', role: 'alert' });
+    sheet(overlay, { modal: true, title, body: [message], actions: [{ label: 'Cancel', run: close => close() },
+      { label: 'Remove', run: async close => { try { await action(); close(); } catch (err) { message.textContent = err.message; } } }] });
   }
 
   function render() {
-    if (!active()) selected = deals[0]?.id;
+    if (!active()) { selected = deals[0]?.id; viewingStage = null; }
     const deal = active();
     const inner = el('div', { class: 'wiki-in deal-in' }, el('h1', { text: 'Deal review' }));
     error.textContent = '';
 
     if (!deal) {
-      inner.append(el('p', { text: 'Collect the sources for one company and prepare questions for your next founder call.' }), button('New deal', newDeal, true));
+      inner.append(el('p', { text: 'Add a deal to collect sources and plan your next call.' }), button('New deal', newDeal, true));
     } else {
       const picker = el('select', { 'aria-label': 'Selected deal' }, ...deals.map(d => el('option', { value: d.id, text: d.name })));
-      picker.value = deal.id; picker.onchange = () => pick(picker.value);
+      picker.value = deal.id; picker.onchange = () => { pick(picker.value); selectDeal(); };
+      inner.prepend(dealTrail(deal, 'Review', openPage, showBrain));
       inner.append(el('div', { class: 'row deal-picker' }, field('Deal', picker), button('New deal', newDeal)),
         pipeline(deal));
-      const prep = el('section', { class: 'review-section' }, el('h2', { text: 'Next call prep' }));
+      const prep = el('section', { class: 'review-section' }, el('h2', { text: 'Next call' }));
       const notes = deal.notes;
 
       if (notes.length || Object.values(deal.points || {}).some(points => Object.keys(points).length)) prep.append(el('ul', { class: 'deal-questions' }, ...callQuestions(notes).map(q => el('li', { text: q }))),
         button('Export for Claude or ChatGPT', () => preview(deal)));
-      else prep.append(el('p', { class: 'muted', text: 'Add your first source to prepare a call brief.' }));
+      else prep.append(el('p', { class: 'muted', text: 'Add a source to prepare your brief.' }));
       const copyPage = button('Copy from brain', () => noteForm(deal, null, true));
       copyPage.disabled = !Object.keys(getBrain().files).some(p => !['README.md', 'AGENTS.md'].includes(p));
-      const evidence = el('section', { class: 'review-section' }, el('h2', { text: 'Notes and sources (' + notes.length + ')' }),
+      const evidence = el('section', { class: 'review-section' }, el('h2', { text: 'Sources (' + notes.length + ')' }),
         el('div', { class: 'row' }, button('Add source', () => noteForm(deal)), copyPage));
 
-      for (const [i, note] of notes.entries()) {
-        evidence.append(el('details', { class: 'deal-note' }, el('summary', { text: '[S' + (i + 1) + '] ' + note.title + ' · ' + note.date }),
-          el('p', { class: 'deal-text', text: note.text }), note.url ? el('a', { href: note.url, target: '_blank', rel: 'noreferrer', text: note.url }) : null,
-          el('div', { class: 'row' }, button('Edit note', () => noteForm(deal, note)),
-            button('Remove note', () => confirmRemoval('Remove this note from ' + deal.name + '?', () => removeNote(deal.id, note.id))))));
-      }
+      if (notes.length) evidence.append(sourceList(deal, openPage));
 
       prep.append(claude(deal));
       inner.append(evidence, prep);
-      inner.append(el('p', { class: 'muted', text: 'Disconnecting or removing a deal leaves its last shared file in your chosen folder.' }),
+      inner.append(el('p', { class: 'muted', text: 'Shared files stay in the folder after disconnect or removal.' }),
         el('button', { type: 'button', class: 'quiet', text: 'Remove deal', onclick: () =>
           confirmRemoval('Remove ' + deal.name + ' and all its notes?', () => removeDeal(deal.id)) }));
     }
@@ -261,5 +270,6 @@ export function setupDealReview(host, overlay, getBrain) {
     if (area === 'local' && changes[DEALS_KEY]) { deals = changes[DEALS_KEY].newValue || []; render(); }
   });
 
-  return { refresh, pick, addSource: noteForm, editFields };
+  return { refresh, render, pick, currentDeal: active, stageId: () => viewingStage, addSource: noteForm, editSource: noteForm, editFields,
+    removeSource: (deal, note) => confirmRemoval('Remove “' + note.title + '” from ' + deal.name + '?', () => removeNote(deal.id, note.id)) };
 }

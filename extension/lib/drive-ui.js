@@ -19,8 +19,8 @@ export function setupDrive(button, badge, overlay) {
     dialog.replaceChildren();
     const status = el('p', { class: 'muted', role: 'status' });
     dialog.append(el('p', { text: state
-      ? 'KOBO updates one Google Doc from your saved pages. Make edits in KOBO. The next sync replaces edits made in the Doc.'
-      : 'Create one Google Doc with your saved pages and source links. Future changes in KOBO update this document automatically.' }));
+      ? 'Edit in KOBO. Each sync overwrites the Google Doc.'
+      : 'Sync saved pages and source links to one Google Doc.' }));
     if (state?.id) {
       const url = 'https://docs.google.com/document/d/' + encodeURIComponent(state.id) + '/edit';
       const copy = el('button', { type: 'button', class: 'quiet', text: 'Copy link for Claude' });
@@ -29,8 +29,8 @@ export function setupDrive(button, badge, overlay) {
         catch { status.textContent = 'Open the Google Doc and copy its address for Claude.'; }
       };
       dialog.append(el('div', { class: 'row' },
-        el('a', { href: url, target: '_blank', rel: 'noreferrer', text: 'Open KOBO Brain in Google Drive' }), copy),
-        el('p', { text: 'In Claude, add this document from Google Drive to a private project once.' }));
+        el('a', { href: url, target: '_blank', rel: 'noreferrer', text: 'Open Google Doc' }), copy),
+        el('p', { text: 'In Claude, add the Doc to a private project from Drive.' }));
     }
     status.textContent = state?.message || (state?.status === 'synced'
       ? 'Saved to Drive · ' + new Date(state.syncedAt).toLocaleString() : state ? labels[state.status] : '');
@@ -58,7 +58,7 @@ export function setupDrive(button, badge, overlay) {
     if (state) {
       if (state.status !== 'syncing') action(state.status === 'auth' ? 'Reconnect Google account' : 'Sync now', 'sync', state.status === 'auth');
       action('Disconnect', 'disconnect');
-      dialog.append(el('p', { class: 'muted', text: 'Disconnecting stops updates and leaves the document in Drive.' }));
+      dialog.append(el('p', { class: 'muted', text: 'Disconnect stops updates. The Doc stays in Drive.' }));
     } else action('Connect Google Drive', 'connect', true);
     dialog.append(status, buttons);
   }

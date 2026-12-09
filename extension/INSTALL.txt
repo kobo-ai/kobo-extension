@@ -8,12 +8,12 @@ Install
 5. Click the puzzle icon in the toolbar and pin KOBO Brain.
 
 Use
-- Click the KOBO icon: your brain opens in a tab. Choose "See an example company" or "Start your own brain".
+- Click the KOBO icon: your brain opens in a tab. Choose "Explore a sample" or "Create a brain".
 - On any web page: mark text, right-click, "Save to KOBO brain". It is scanned for hidden text, then you choose title, folder and links.
-- Open Deal review to create a deal, choose its stage, and record fields with sources. The Brain graph and Wiki update when you save.
+- Open Deals to create a deal, choose its stage, and record fields with sources. The Brain graph and Wiki update when you save.
 - To use a deal in Claude Desktop, choose a deal folder, download the connector from Set up Claude Desktop, then open it in Claude and select the same folder. Ask Claude to prepare the next founder call.
 - Export for Claude or ChatGPT downloads a text brief for a single deal.
-- Trust > "Try it with a sample" shows the scan finding hidden text. "Scan a folder" checks .md, .txt, .html and .docx files of a folder you pick.
+- Trust > "Try a sample" shows the scan finding hidden text. "Scan a folder" checks .md, .txt, .html and .docx files of a folder you pick.
 - "Export .zip" gives you the brain as plain Markdown files.
 
 Data

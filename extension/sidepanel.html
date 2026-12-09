@@ -13,8 +13,8 @@
   <div class="mini" id="graph"></div>
   <div id="scan" hidden></div>
   <div class="card warn" id="found" hidden>
-    <p class="eyebrow" id="found-head">Hidden text found · nothing saved yet</p>
-    <p id="found-why">This passage contains text you cannot see. A person reading the page never sees it. An AI reading your brain would.</p>
+    <p class="eyebrow" id="found-head">Hidden text found</p>
+    <p id="found-why">KOBO removes hidden text before saving.</p>
     <div id="found-list"></div>
     <div class="row"><button class="btn primary" id="keep-clean" type="button">Save without hidden text</button><button class="btn" id="keep-wording" type="button" hidden>Keep the wording</button><button class="btn" id="cancel" type="button">Cancel</button></div>
   </div>
@@ -30,11 +30,11 @@
   </form>
   <div class="card" id="saved" hidden><p class="eyebrow">Saved</p><div id="receipt"></div><div id="doc"></div></div>
   <div class="card" id="empty" hidden>
-    <p class="eyebrow">How it works</p>
-    <p>Mark text on any page, right-click and choose <b>Save to KOBO brain</b>. It is scanned for hidden text, then it appears here and in your graph.</p>
+    <p class="eyebrow">Save a passage</p>
+    <p>Select text, right-click and choose <b>Save to KOBO brain</b>.</p>
   </div>
   <p class="error" id="error" role="alert" hidden></p>
-  <div class="row"><button class="btn primary" id="open" type="button">Open brain</button><button class="btn" id="open-deals" type="button">Deal review</button><button class="btn" id="export" type="button">Export .zip</button></div>
+  <div class="row"><button class="btn primary" id="open" type="button">Open brain</button><button class="btn" id="open-deals" type="button">Deals</button><button class="btn" id="export" type="button">Export .zip</button></div>
   <p class="muted">Checked and saved in this browser.</p>
 </div>
 <script type="module" src="sidepanel.js"></script>

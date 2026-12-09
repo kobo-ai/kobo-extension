@@ -6,7 +6,7 @@ KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Ope
 
 1. Download the [Chrome extension ZIP](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-extension.zip).
 2. Unzip it somewhere permanent. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose the extracted folder containing `manifest.json`. From a source checkout, choose `extension/`.
-3. Pin **KOBO Brain** and open it. Start your own brain or explore the example company. When updating an unpacked installation, export your brain, update the files in the same folder and click **Reload** in Chrome.
+3. Pin **KOBO Brain** and open it. Create a brain or explore the example company. When updating an unpacked installation, export your brain, update the files in the same folder and click **Reload** in Chrome.
 
 ## Save a passage
 
@@ -18,13 +18,15 @@ Chrome keeps the brain and its scan history in the extension’s local storage f
 
 ## Deal review and next-call prep
 
-Open **Deal review → New deal** and enter a company name. Use **Add source** for call notes or a deck excerpt. Give it a source name and date, plus an optional URL and a question for the founder. **Copy from brain** lets you review and trim one saved page. To capture a web quote directly, select the passage, choose **Save to KOBO brain**, then select the deal under **Save to** in the side panel.
+Select a deal in **Brain** to see its stage and sources. Open any source or stage citation to read the evidence. Above each source, the deal name opens its overview and **Brain** highlights the source in the graph. Use your browser’s Back button to retrace your steps. On smaller screens, **Library** opens search and saved pages.
 
-Each deal starts in **Screening**. Select a stage to see its fields. Use **Edit fields** to record what you know and optionally cite a saved source. **Move to…** changes the current stage. Earlier answers stay with the deal. In the Brain, every saved source has its own node linked to its deal. Open a source to read the excerpt, follow the original URL, and see which stage fields cite it. The deal overview lists all sources and stage data. **Show in brain** highlights the selected page and its connections.
+Open **Deals → New deal** and enter a company name. Use **Add source** for call notes or a deck excerpt. Give it a source name and date, plus an optional URL and a question for the founder. **Copy from brain** lets you review and trim one saved page. To capture a web quote directly, select the passage, choose **Save to KOBO brain**, then select the deal under **Save to** in the side panel.
+
+Each deal starts in **Screening**. Select a stage to see its fields. Use **Edit fields** to record what you know and optionally cite a saved source. **Move to…** changes the current stage. Earlier answers stay with the deal. In the Brain, every saved source has its own node linked to its deal. Open a source to read the excerpt, follow the original URL, and see which stage fields cite it. The deal overview lists all sources and stage data. On regular Wiki pages, **Show in brain** highlights the page and its connections.
 
 ### Use the deal in Claude Desktop
 
-1. Under **Deal review → Use in Claude Desktop**, choose a dedicated folder for the deal.
+1. Under **Deals → Use in Claude Desktop**, choose a dedicated folder for the deal.
 2. Open **Set up Claude Desktop**, download the connector and open the `.mcpb` in Claude Desktop. Select the same folder and enable **KOBO Deal Review**.
 3. Ask Claude “Use KOBO to prepare my next founder call. Which claims need evidence?” It can read the current stage, gaps and cited notes. After an edit, ask Claude to check KOBO again.
 
