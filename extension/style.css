@@ -26,6 +26,9 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:-.02em;line-h
 .node .dot{transition:r .2s}
 .node:hover .dot,.node:focus-visible .dot{r:9px}
 .node .label{font:500 12px var(--body);fill:var(--mute);opacity:0;pointer-events:none;transition:opacity .15s}
+/* Keep inactive labels out of SVG layout as larger deal graphs move. */
+.graph:not(.with-labels) .node:not(:hover):not(:focus-visible):not(.is-selected) .label,
+.node:not(.is-new):not(.is-selected) .pulse { display: none; }
 .with-labels .node .label,.node:hover .label,.node:focus-visible .label,.node.is-selected .label{opacity:1}
 .node .pulse{fill:none;stroke:var(--g5);stroke-width:2;opacity:0}
 .node.is-selected .pulse{opacity:1;r:13px}
@@ -179,3 +182,14 @@ select.addlink{border:1.5px dashed #9fb3a2;border-radius:99px;padding:4px 8px;ba
 .deal-note p, .deal-note .row { margin: 10px 0; }
 .deal-preview { font: 14px/1.5 var(--body); max-height: 50vh; overflow: auto; padding: 14px; background: var(--mint50); }
 .field input[type=url], .field input[type=date] { border: 1.5px solid var(--line); border-radius: 9px; padding: 9px 11px; background: #fff; width: 100%; }
+
+.deal-stages { display: flex; flex-wrap: wrap; gap: .4rem; }
+.deal-stages .btn { text-transform: none; letter-spacing: normal; }
+.deal-stages [aria-pressed=true] { background: var(--ink, #173b2a); color: white; }
+.deal-stages [aria-current=step]::before { content: '● '; }
+.deal-points { display: grid; grid-template-columns: minmax(7rem, 1fr) 3fr; gap: .5rem 1rem; }
+.deal-points dt { font-weight: 600; }
+.deal-points dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.deal-claude { border-block: 1px solid #cbd9cf; padding-block: .8rem; }
+.deal-claude h3 { margin-top: 0; }
+.deal-claude details { margin-top: .8rem; }

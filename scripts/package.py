@@ -20,12 +20,12 @@ manifest = json.loads((desktop / 'manifest.json').read_text())
 assert manifest['version'] == json.loads((extension / 'manifest.json').read_text())['version']
 
 
-def pack_connector(output, config, entry_point):
+def pack_connector(output, config, entry_point, modules=('connector', 'pilot')):
     files = {'manifest.json': (json.dumps(config, indent=2) + '\n').encode(),
              'server.py': (desktop / entry_point).read_bytes(), 'LICENSE': (ROOT / 'LICENSE').read_bytes()}
     for name in ['pyproject.toml', 'uv.lock']:
         files[name] = (desktop / name).read_bytes()
-    for folder in ['connector', 'pilot']:
+    for folder in modules:
         for file in sorted((desktop / folder).glob('*.py')):
             files[file.relative_to(desktop).as_posix()] = file.read_bytes()
     with ZipFile(output, 'w') as archive:
@@ -34,6 +34,15 @@ def pack_connector(output, config, entry_point):
 
 
 pack_connector(OUT / 'kobo-brain.mcpb', manifest, 'server.py')
+deal_manifest = json.loads(json.dumps(manifest))
+deal_manifest.update(name='kobo-deal-review', display_name='KOBO Deal Review',
+                     description='Read the current stage, evidence and call brief for one deal.')
+deal_manifest['user_config'] = {'deal_folder': {
+    'type': 'directory', 'title': 'Deal folder', 'required': True,
+    'description': 'Select the same folder you chose in KOBO Deal Review.'}}
+deal_manifest['server']['mcp_config']['env'] = {'KOBO_DEAL_FOLDER': '${user_config.deal_folder}'}
+pack_connector(extension / 'assets' / 'deal-review.mcpb', deal_manifest, 'deal.py', modules=())
+
 manifest.pop('user_config')
 manifest['name'] = 'kobo-brain-snapshot'
 manifest['display_name'] = 'KOBO Brain Snapshot'

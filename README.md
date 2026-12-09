@@ -20,9 +20,17 @@ Chrome keeps the brain and its scan history in the extension’s local storage f
 
 Open **Deal review → New deal** and enter a company name. Use **Add source** for call notes or a deck excerpt. Give it a source name and date, plus an optional URL and a question for the founder. **Copy from brain** lets you review and trim one saved page. To capture a web quote directly, select the passage, choose **Save to KOBO brain**, then select the deal under **Save to** in the side panel.
 
-Open **Export for Claude or ChatGPT** to preview the exact brief. Download the text file, attach it in either assistant, and ask it to prepare the next call. The file includes starting questions, numbered sources and notes for the selected deal. KOBO prepares it locally. Uploading the file is a separate step you control.
+Each deal starts in **Screening**. Select a stage to see its fields. Use **Edit fields** to record what you know and optionally cite a saved source. **Move to…** changes the current stage. Earlier answers stay with the deal. The Brain graph, sidebar search and Wiki show a live deal page with its stage, recorded fields and source references.
 
-Deal reviews have their own storage in this Chrome profile. The company brain ZIP, Claude snapshot and Drive sync cover brain pages only. Use **Remove deal** in Deal review to delete its local notes.
+### Use the deal in Claude Desktop
+
+1. Under **Deal review → Use in Claude Desktop**, choose a dedicated folder for the deal.
+2. Open **Set up Claude Desktop**, download the connector and open the `.mcpb` in Claude Desktop. Select the same folder and enable **KOBO Deal Review**.
+3. Ask Claude “Use KOBO to prepare my next founder call. Which claims need evidence?” It can read the current stage, gaps and cited notes. After an edit, ask Claude to check KOBO again.
+
+One deal can update a folder at a time. KOBO writes changes while the browser is running and shows the last update or a folder permission error. Claude reads the file on each tool call. Use **Disconnect folder** to stop updates. To switch deals, disconnect the first one, choose a separate folder for the next deal, and change the folder in the connector settings. Removing a deal or disconnecting leaves the last file on disk.
+
+For ChatGPT or Claude on the web, **Export for Claude or ChatGPT** lets you preview and download a text brief. Deal records stay separate from the company brain ZIP, Claude snapshot and Google Drive sync.
 
 ## Optional Google Drive sync
 

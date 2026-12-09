@@ -15,6 +15,7 @@ async function run() {
     const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
     const base = 'chrome-extension://' + new URL(sw.url()).host;
     const page = await ctx.newPage();
+    page.setDefaultTimeout(12000);
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     const btn = name => page.getByRole('button', { name, exact: true });
@@ -60,6 +61,36 @@ async function run() {
       B.capture(brain, { type: 'note', title: 'Research', text: 'An analyst reviewed the pilots.', links: ['notes/board.md'], url: 'https://example.org/analyst' });
       await B.save(brain);
     });
+    // Use real directory and file handles. Only the operating system picker is substituted.
+    await page.evaluate(() => {
+      window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Signal', { create: true });
+    });
+    const readMirror = () => page.evaluate(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Signal');
+      const file = await dir.getFileHandle('kobo-deal.json');
+      return JSON.parse(await (await file.getFile()).text()).brief;
+    });
+    await btn('Choose deal folder').click();
+    await btn('Disconnect folder').waitFor();
+    await btn('First call').click();
+    await btn('Move to First call').click();
+    await page.getByRole('heading', { name: 'Current stage · First call' }).waitFor();
+    await btn('Edit fields').click();
+    await page.getByLabel('Traction', { exact: true }).fill('18 paying accounts');
+    await page.getByLabel('Traction source', { exact: true }).selectOption({ label: '[S1] Call with founder' });
+    await btn('Save fields').click();
+    await page.getByText('18 paying accounts [S1]', { exact: true }).waitFor();
+    await page.getByRole('button', { name: 'Signal First call', exact: true }).click();
+    await page.locator('#wiki').getByText(/Traction: 18 paying accounts/).waitFor();
+    await btn('Open deal review').click();
+    await page.reload();
+    await btn('Disconnect folder').waitFor();
+    await page.waitForFunction(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Signal');
+      const file = await dir.getFileHandle('kobo-deal.json');
+      return (await (await file.getFile()).text()).includes('Traction: 18 paying accounts [S1]');
+    });
+    assert.ok(!(await readMirror()).includes('Beta confidential'));
     await btn('Copy from brain').click();
     await page.getByLabel('Brain page').selectOption('notes/research.md');
     assert.match(await page.getByLabel('Deal note or excerpt').inputValue(), /analyst reviewed/);
@@ -76,7 +107,21 @@ async function run() {
     for (const included of ['[S1] Call with founder', '18 paying customers', '[S2] March deck', 'period=q1#detail', 'Which of the pilots renewed? [S3]', 'https://example.org/analyst']) assert.ok(preview.includes(included), included);
     for (const excluded of ['Signal Labs', 'Beta confidential', 'Board', 'DO-NOT-EXPORT', 'notes/board', 'Brain-only']) assert.ok(!preview.includes(excluded), excluded);
     await btn('Close').click();
+    await page.waitForFunction(async () => {
+      const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Signal');
+      return (await (await (await dir.getFileHandle('kobo-deal.json')).getFile()).text()).includes('Which of the pilots renewed?');
+    });
+    const mirrored = await readMirror();
+    assert.equal(mirrored, preview);
+    if (process.env.KOBO_TEST_DEAL_FILE) {
+      const json = await page.evaluate(async () => {
+        const dir = await (await navigator.storage.getDirectory()).getDirectoryHandle('Signal');
+        return (await (await (await dir.getFileHandle('kobo-deal.json')).getFile()).text());
+      });
+      await fs.writeFile(process.env.KOBO_TEST_DEAL_FILE, json);
+    }
     await select.selectOption({ label: 'Signal Labs' });
+    assert.ok(await btn('Choose deal folder').isDisabled());
     await btn('Export for Claude or ChatGPT').click();
     const other = await page.locator('.deal-preview').textContent();
     assert.ok(other.includes('Beta confidential') && !other.includes('18 paying') && !other.includes('period=q1'));
@@ -92,8 +137,24 @@ async function run() {
     assert.equal(await btn('Export for Claude or ChatGPT').count(), 0);
     await btn('Remove deal').click(); await btn('Remove').click();
     await page.getByText('Notes and sources (3)', { exact: true }).waitFor();
+    await btn('Disconnect folder').click();
+    await btn('Choose deal folder').waitFor();
+    await btn('Diligence').click();
+    await btn('Move to Diligence').click();
+    await page.getByRole('heading', { name: 'Current stage · Diligence' }).waitFor();
+    assert.equal(await readMirror(), mirrored);
+    await btn('First call').click();
+    await page.getByText('18 paying accounts [S1]', { exact: true }).waitFor();
+    // An existing file belonging to a different deal must survive a mistaken folder choice.
+    await create('Another company');
+    await page.evaluate(() => {
+      window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Signal');
+    });
+    await btn('Choose deal folder').click();
+    await page.getByText('Choose a separate folder for this deal.').waitFor();
+    assert.equal(await readMirror(), mirrored);
     assert.deepEqual(errors, []);
-    console.log('PASS deal creation, capture, legacy brain copy, reload, scoped exports, edit and removal');
+    console.log('PASS deal capture, stages, Brain reflection, scoped export, live folder updates, disconnect and collision protection');
   } finally { await ctx.close(); await fs.rm(profile, { recursive: true, force: true }); }
 }
 run().catch(err => { console.error(err); process.exitCode = 1; });

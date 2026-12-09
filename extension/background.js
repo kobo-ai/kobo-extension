@@ -1,3 +1,5 @@
+import { DEALS_KEY } from './lib/deals.js';
+import { refreshFolder } from './lib/deal-folder.js';
 import { startDriveSync } from './lib/drive-sync.js';
 
 if (chrome.runtime.getManifest().oauth2?.client_id) startDriveSync();
@@ -47,3 +49,8 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   });
   opened.then((ok) => { if (ok === null) chrome.tabs.create({ url: chrome.runtime.getURL('sidepanel.html') }); });
 });
+
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[DEALS_KEY]) refreshFolder(changes[DEALS_KEY]);
+});
+chrome.runtime.onStartup.addListener(() => refreshFolder());
