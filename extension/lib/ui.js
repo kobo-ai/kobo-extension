@@ -87,10 +87,28 @@ export function when(ms) {
 }
 
 /** A modal sheet inside `overlay`. Returns a close function. */
-export function sheet(overlay, { title, intro, body = [], actions = [] }) {
-  const close = () => { overlay.hidden = true; overlay.replaceChildren(); };
+export function sheet(overlay, { title, intro, body = [], actions = [], modal = false }) {
+  const opener = document.activeElement;
+  const origin = opener?.closest('.view');
+  const dialog = el(modal ? 'dialog' : 'div', { class: 'sheet', role: 'dialog', 'aria-label': title });
+  const close = () => {
+    if (dialog.parentNode !== overlay) return;
+    if (modal) dialog.close();
+    overlay.hidden = true;
+    overlay.replaceChildren();
+    // Saving a deal can re-render the button that opened the dialog.
+    if (modal && !opener?.isConnected && origin && !origin.hidden) {
+      const replacement = Array.from(origin.querySelectorAll('button')).find(b => b.textContent === opener.textContent);
+      (replacement || origin.querySelector('button'))?.focus();
+    }
+  };
   const buttons = el('div', { class: 'row' }, ...actions.map((a) => el('button', { class: 'btn' + (a.primary ? ' primary' : ''), type: 'button', onclick: () => a.run(close) }, a.label)));
-  overlay.replaceChildren(el('div', { class: 'sheet', role: 'dialog', 'aria-label': title }, el('h2', { text: title }), intro ? el('p', { class: 'muted', text: intro }) : null, ...body, buttons));
+  dialog.append(el('h2', { text: title }), ...(intro ? [el('p', { class: 'muted', text: intro })] : []), ...body, buttons);
+  overlay.replaceChildren(dialog);
   overlay.hidden = false;
+  if (modal) {
+    dialog.addEventListener('cancel', event => { event.preventDefault(); close(); });
+    dialog.showModal();
+  }
   return close;
 }

@@ -242,3 +242,13 @@ select.addlink{border:1.5px dashed #9fb3a2;border-radius:99px;padding:4px 8px;ba
 #deal-legend { display: inline-flex; align-items: center; gap: 6px; }
 .legend-deal { background: var(--ink); }
 .legend-source { background: var(--panel); border: 2px solid var(--g7); }
+
+.evidence-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; margin-bottom: .75rem; }
+.evidence-heading h2 { margin: 0; }
+.evidence-heading .ghost, .deal-dossier .cite { min-height: 32px; min-width: 32px; }
+@media (pointer: coarse) {
+  .evidence-heading .ghost, .deal-dossier .cite { min-height: 44px; min-width: 44px; }
+}
+dialog.sheet { position: fixed; margin: auto; color: var(--ink); width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); }
+dialog.sheet::backdrop { background: rgb(25 60 41 / 24%); }
+.overlay:has(dialog[open]) { background: transparent; }

@@ -143,7 +143,7 @@ function renderWiki() {
     host.replaceChildren(page.note ? sourceWiki(page, openWiki) : dealWiki(page, openWiki, id => {
       dealReview.pick(id);
       setView('deals');
-    }));
+    }, dealReview));
     return;
   }
   if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Choose a file on the left, search, or click a dot in the brain.' }))); return; }

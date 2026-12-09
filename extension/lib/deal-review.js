@@ -27,7 +27,7 @@ export function setupDealReview(host, overlay, getBrain) {
     const message = el('p', { class: 'error', role: 'alert' });
     const submit = el('button', { type: 'submit', class: 'btn primary', text: label });
     const box = el('form', { class: 'stack' }, ...fields, message, el('div', { class: 'row' }, submit, button('Cancel', () => close())));
-    const close = sheet(overlay, { title, body: [box] });
+    const close = sheet(overlay, { modal: true, title, body: [box] });
     box.onsubmit = async e => {
       e.preventDefault();
 
@@ -101,6 +101,38 @@ export function setupDealReview(host, overlay, getBrain) {
       saveDealNote(deal.id, { id: note?.id, pageTitle: note?.pageTitle, title: title.value, date: date.value, url: url.value.trim(), text: body.value, question: question.value }, keep.checked));
   }
 
+  function editFields(deal, stage = currentStage(deal)) {
+    const points = deal.points?.[stage.id] || {};
+    const controls = [];
+    const fields = [];
+
+    for (const name of stage.fields) {
+      const input = el('textarea', { rows: 2, maxlength: 3000 });
+      const source = el('select', { 'aria-label': name + ' source' }, el('option', { value: '', text: 'No linked source' }));
+
+      for (const [i, note] of deal.notes.entries()) {
+        source.append(el('option', { value: note.id, text: '[S' + (i + 1) + '] ' + note.title }));
+      }
+
+      input.value = points[name]?.value || '';
+      source.value = points[name]?.source || '';
+      controls.push({ name, input, source });
+      fields.push(field(name, input), field(name + ' source', source));
+    }
+
+    form(stage.name + ' · ' + deal.name, fields, 'Save fields', () => {
+      const edits = {};
+
+      for (const { name, input, source } of controls) {
+        if (input.value !== (points[name]?.value || '') || source.value !== (points[name]?.source || '')) {
+          edits[name] = { value: input.value, source: source.value };
+        }
+      }
+
+      return saveStageFields(deal.id, stage, edits);
+    });
+  }
+
   function pipeline(deal) {
     const current = currentStage(deal);
     const stage = stages.find(item => item.id === viewingStage) || current;
@@ -115,37 +147,6 @@ export function setupDealReview(host, overlay, getBrain) {
       steps.append(step);
     }
 
-    function editFields() {
-      const controls = [];
-      const fields = [];
-
-      for (const name of stage.fields) {
-        const input = el('textarea', { rows: 2, maxlength: 3000 });
-        const source = el('select', { 'aria-label': name + ' source' }, el('option', { value: '', text: 'No linked source' }));
-
-        for (const [i, note] of deal.notes.entries()) {
-          source.append(el('option', { value: note.id, text: '[S' + (i + 1) + '] ' + note.title }));
-        }
-
-        input.value = points[name]?.value || '';
-        source.value = points[name]?.source || '';
-        controls.push({ name, input, source });
-        fields.push(field(name, input), field(name + ' source', source));
-      }
-
-      form(stage.name + ' · ' + deal.name, fields, 'Save fields', () => {
-        const edits = {};
-
-        for (const { name, input, source } of controls) {
-          if (input.value !== (points[name]?.value || '') || source.value !== (points[name]?.source || '')) {
-            edits[name] = { value: input.value, source: source.value };
-          }
-        }
-
-        return saveStageFields(deal.id, stage, edits);
-      });
-    }
-
     const values = el('dl', { class: 'deal-points' });
 
     for (const name of stage.fields) {
@@ -155,7 +156,7 @@ export function setupDealReview(host, overlay, getBrain) {
     }
 
     return el('section', { class: 'review-section' }, el('h2', { text: 'Current stage · ' + current.name }), steps,
-      el('h3', { text: stage.name }), values, el('div', { class: 'row' }, button('Edit fields', editFields),
+      el('h3', { text: stage.name }), values, el('div', { class: 'row' }, button('Edit fields', () => editFields(deal, stage)),
         stage === current ? null : button('Move to ' + stage.name, async () => {
           try { await moveDeal(deal.id, stage.id); } catch (err) { error.textContent = err.message; }
         })));
@@ -194,7 +195,7 @@ export function setupDealReview(host, overlay, getBrain) {
 
   function preview(deal) {
     const brief = callBrief(deal);
-    sheet(overlay, { title: 'Export next-call brief', intro: 'Review the complete file below, then attach it in Claude or ChatGPT.',
+    sheet(overlay, { modal: true, title: 'Export next-call brief', intro: 'Review the complete file below, then attach it in Claude or ChatGPT.',
       body: [el('pre', { class: 'deal-preview', text: brief }), el('div', { class: 'row' },
         el('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noreferrer', text: 'Open Claude' }),
         el('a', { href: 'https://chatgpt.com/', target: '_blank', rel: 'noreferrer', text: 'Open ChatGPT' }))], actions: [
@@ -204,7 +205,7 @@ export function setupDealReview(host, overlay, getBrain) {
   }
 
   function confirmRemoval(title, action) {
-    sheet(overlay, { title, actions: [{ label: 'Cancel', run: close => close() },
+    sheet(overlay, { modal: true, title, actions: [{ label: 'Cancel', run: close => close() },
       { label: 'Remove', run: async close => { try { await action(); close(); } catch (err) { close(); error.textContent = err.message; } } }] });
   }
 
@@ -260,5 +261,5 @@ export function setupDealReview(host, overlay, getBrain) {
     if (area === 'local' && changes[DEALS_KEY]) { deals = changes[DEALS_KEY].newValue || []; render(); }
   });
 
-  return { refresh, pick };
+  return { refresh, pick, addSource: noteForm, editFields };
 }

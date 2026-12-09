@@ -53,10 +53,11 @@ function sourceMeta(note) {
   return [url ? new URL(url).hostname : 'Saved note', note.date].filter(Boolean).join(' · ');
 }
 
-export function dealWiki(page, openWiki, review) {
+export function dealWiki(page, openWiki, review, { editFields, addSource }) {
   const { deal, sources } = page;
   const current = currentStage(deal);
-  const fields = el('div', { class: 'wiki-section' }, el('h2', { text: 'Stage data' }));
+  const fields = el('section', { class: 'wiki-section' }, el('header', { class: 'evidence-heading' },
+    el('h2', { text: 'Stage data' }), action('Edit fields', () => editFields(deal))));
 
   for (const stage of [current, ...stages.filter(s => s !== current)]) {
     const points = deal.points?.[stage.id] || {};
@@ -93,8 +94,9 @@ export function dealWiki(page, openWiki, review) {
     el('header', { class: 'dossier-head' }, el('div', {}, el('p', { class: 'eyebrow', text: 'Deal overview' }),
       el('h1', { text: deal.name }), el('p', { class: 'stage-status' }, 'Current stage ', el('strong', { text: current.name }))),
       action('Open deal review', () => review(deal.id), 'btn primary')),
-    el('section', { class: 'wiki-section' }, el('h2', {}, 'Sources ', el('span', { class: 'count', text: String(sources.length) })),
-      sources.length ? list : el('p', { class: 'muted', text: 'Add a source in Deal review to link it to this deal.' })), fields);
+    el('section', { class: 'wiki-section' }, el('header', { class: 'evidence-heading' },
+      el('h2', {}, 'Sources ', el('span', { class: 'count', text: String(sources.length) })), action('Add source', () => addSource(deal))),
+      sources.length ? list : el('p', { class: 'muted', text: 'Save a call note, web passage or deck excerpt here.' })), fields);
 }
 
 export function sourceWiki(page, openWiki) {
