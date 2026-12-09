@@ -1,3 +1,4 @@
+import { dealIndex, dealWiki, sourceWiki, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
 import { DEALS_KEY, currentStage, stageSummary, loadDeals } from './lib/deals.js';
 import { setupDealReview } from './lib/deal-review.js';
 import { setupDrive } from './lib/drive-ui.js';
@@ -8,7 +9,7 @@ import * as T from './lib/trust.js';
 import * as F from './lib/folder.js';
 import { Graph } from './lib/graph.js';
 import { wordmark } from './lib/mark.js';
-import { categoryPicker, el, renderFile, download, summary, when, sheet } from './lib/ui.js';
+import { categoryPicker, el, renderFile, download, when, sheet } from './lib/ui.js';
 import { playScan, settle, findingList } from './lib/scanview.js';
 
 // Where "Give feedback" sends the user's own e-mail. The extension itself sends nothing.
@@ -20,14 +21,15 @@ const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } cat
 let brain = { files: {}, company: '' };
 let view = 'brain';
 const dealReview = setupDealReview($('deals'), $('sheet'), () => brain);
-let dealPages = new Map();
-function indexDeals(deals) {
-  dealPages = new Map(deals.map(deal => ['@deals/' + deal.id + '/' + B.slug(deal.name) + '.md', deal]));
-}
+let dealGraph = dealIndex([]);
 let open = null;
 let editing = false;
 let entries = [];
 const graph = new Graph($('graph'), { labels: true, onOpen: (path) => openWiki(path) });
+const toolbar = document.querySelector('.stage-top');
+new ResizeObserver(() => {
+  $('stage').style.setProperty('--toolbar-height', toolbar.offsetHeight + 'px');
+}).observe(toolbar);
 const brand = wordmark(); $('brand').append(brand);
 for (const tool of ['Claude', 'ChatGPT', 'Grok', 'Gemini', 'Copilot', 'Slack', 'Notion', 'Google Workspace', 'Microsoft 365'])
   $('k-tools').append(el('label', {}, el('input', { type: 'checkbox', name: 'tools', value: tool }), ' ' + tool));
@@ -47,7 +49,7 @@ function setView(next) {
   $('tools-brain').hidden = view !== 'brain'; $('tools-wiki').hidden = view !== 'wiki' || !open;
   $('deals').hidden = view !== 'deals';
   $('stats').hidden = view === 'deals';
-  $('welcome').hidden = view === 'deals' || paths().length > 0 || dealPages.size > 0 || !$('kickoff').hidden;
+  $('welcome').hidden = view === 'deals' || paths().length > 0 || dealGraph.deals > 0 || !$('kickoff').hidden;
   if (view === 'deals') dealReview.refresh().catch(err => fail(err.message));
   if (view === 'wiki') renderWiki();
   if (view === 'trust') renderTrust();
@@ -60,7 +62,16 @@ function sidebar() {
   const row = (path, label, meta, cls = '') => el('li', {}, el('button', { class: `file-row ${cls}${path === open ? ' is-open' : ''}`, type: 'button', onclick: () => openWiki(path) },
     el('b', {}, label, badge(path)), meta ? el('span', { text: meta }) : null));
   let visibleDeals = 0;
-  for (const [path, deal] of dealPages) {
+  for (const [path, page] of dealGraph.pages) {
+    const { deal, note } = page;
+    if (note) {
+      if (query && [note.title, note.text, note.url].some(text => text?.toLowerCase().includes(query))) {
+        visibleDeals++;
+        list.append(el('li', {}, el('button', { type: 'button', class: 'file-row col', onclick: () => openWiki(path) },
+          el('b', { text: note.title }), el('span', { text: deal.name + ' · ' + page.ref }))));
+      }
+      continue;
+    }
     if (query && !(deal.name + ' ' + stageSummary(deal)).toLowerCase().includes(query)) continue;
     visibleDeals++;
     list.append(el('li', {}, el('button', { type: 'button', class: 'file-row', onclick: () => openWiki(path) },
@@ -91,30 +102,28 @@ function sidebar() {
 }
 
 function draw({ highlight = open } = {}) {
-  const graphPaths = [...paths(), ...dealPages.keys()];
-  graph.labels = graphPaths.length <= 60; // above that, names overlap: show them on hover and for the selected dot only
-  graph.set(graphPaths, [...B.links(brain), ...Array.from(dealPages.keys(), path => ['README.md', path])], { highlight });
-  graph.status((p) => dealPages.has(p) ? 'unscanned' : B.trust(brain.files[p]));
-  const s = B.stats(brain);
-  $('stats').textContent = summary(s) + (dealPages.size ? ' · ' + plural(dealPages.size, 'deal') : '');
+  $('deal-legend').hidden = !dealGraph.deals;
+  graph.labels = paths().length + dealGraph.pages.size <= 60;
+  drawBrainGraph(graph, brain, dealGraph, highlight);
+  $('stats').textContent = graphSummary(brain, dealGraph);
   $('company').textContent = brain.company ? `${brain.company} · company brain` : 'Your company brain';
   sidebar();
   const empty = paths().length === 0;
-  $('welcome').hidden = view === 'deals' || !empty || dealPages.size > 0 || !$('kickoff').hidden;
+  $('welcome').hidden = view === 'deals' || !empty || dealGraph.deals > 0 || !$('kickoff').hidden;
   if (view === 'deals') dealReview.refresh().catch(err => fail(err.message));
   $('export').disabled = empty;
-  $('new-note').disabled = empty && !dealPages.size;
-  $('new-note').textContent = empty && dealPages.size ? 'Start your own brain' : '+ New note';
+  $('new-note').disabled = empty && !dealGraph.deals;
+  $('new-note').textContent = empty && dealGraph.deals ? 'Start your own brain' : '+ New note';
   if (view === 'wiki') renderWiki();
   if (view === 'trust') renderTrust();
 }
 
 // ---- wiki ------------------------------------------------------------
 function openWiki(path) {
-  if (!brain.files[path] && !dealPages.has(path)) return;
+  if (!brain.files[path] && !dealGraph.pages.has(path)) return;
   open = path; editing = false; graph.select(path);
   try { history.replaceState(null, '', '#' + encodeURI(path)); } catch { /* optional */ }
-  sidebar(); setView('wiki');
+  sidebar(); setView('wiki'); $('wiki').scrollTop = 0;
 }
 
 function trustBadge(file) {
@@ -127,14 +136,14 @@ function renderWiki() {
   const host = $('wiki'); const file = open && brain.files[open];
   $('tools-wiki').hidden = view !== 'wiki' || !file;
   $('edit').textContent = editing ? 'Cancel edit' : 'Edit';
-  const deal = dealPages.get(open);
-  if (deal) {
-    const sources = deal.notes.map((note, i) => el('li', {}, '[S' + (i + 1) + '] ',
-      note.url ? el('a', { href: note.url, target: '_blank', rel: 'noreferrer', text: note.title }) : note.title));
-    host.replaceChildren(el('div', { class: 'wiki-in' }, el('h1', { text: deal.name }),
-      el('div', { class: 'deal-text', text: stageSummary(deal) }),
-      sources.length ? el('h3', { text: 'Sources' }) : null, el('ul', {}, ...sources),
-      el('button', { class: 'btn', type: 'button', text: 'Open deal review', onclick: () => { dealReview.pick(deal.id); setView('deals'); } })));
+  const page = dealGraph.pages.get(open);
+  $('edit').hidden = Boolean(page);
+  if (page) {
+    $('tools-wiki').hidden = view !== 'wiki';
+    host.replaceChildren(page.note ? sourceWiki(page, openWiki) : dealWiki(page, openWiki, id => {
+      dealReview.pick(id);
+      setView('deals');
+    }));
     return;
   }
   if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Choose a file on the left, search, or click a dot in the brain.' }))); return; }
@@ -448,8 +457,10 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== 'local') return;
   if (changes['kobo.trustlog'] && view === 'trust') renderTrust();
   if (changes[DEALS_KEY]) {
-    indexDeals(changes[DEALS_KEY].newValue || []);
-    if (open?.startsWith('@deals/') && !dealPages.has(open)) open = null;
+    const previous = dealGraph.pages.get(open);
+    dealGraph = dealIndex(changes[DEALS_KEY].newValue || []);
+    if (previous?.note && !dealGraph.pages.has(open) && dealGraph.pages.has(previous.parent)) openWiki(previous.parent);
+    if (open?.startsWith('@deals/') && !dealGraph.pages.has(open)) open = null;
     draw();
   }
   if (!changes['kobo.brain']) return;
@@ -457,16 +468,16 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   const before = new Set(paths());
   brain = await B.load();
   const added = paths().find((p) => !before.has(p) && p !== 'README.md');
-  if (open && !brain.files[open] && !dealPages.has(open)) open = null;
+  if (open && !brain.files[open] && !dealGraph.pages.has(open)) open = null;
   draw({ highlight: added || open });
   if (added) blink();
 });
 
 brain = await B.load();
-indexDeals(await loadDeals());
+dealGraph = dealIndex(await loadDeals());
 setPaused(pref.get('kobo.paused', '0') === '1');
 const wanted = decodeURI(location.hash.slice(1));
 draw();
 if (wanted === 'deals' || (!wanted && pref.get('kobo.view', 'brain') === 'deals')) setView('deals');
-else if (wanted && (brain.files[wanted] || dealPages.has(wanted))) openWiki(wanted); else setView(['brain', 'wiki', 'trust'].includes(pref.get('kobo.view', 'brain')) && paths().length ? pref.get('kobo.view', 'brain') : 'brain');
-window.addEventListener('hashchange', () => { const target = decodeURI(location.hash.slice(1)); if (target && target !== open && (brain.files[target] || dealPages.has(target))) openWiki(target); });
+else if (wanted && (brain.files[wanted] || dealGraph.pages.has(wanted))) openWiki(wanted); else setView(['brain', 'wiki', 'trust'].includes(pref.get('kobo.view', 'brain')) && paths().length ? pref.get('kobo.view', 'brain') : 'brain');
+window.addEventListener('hashchange', () => { const target = decodeURI(location.hash.slice(1)); if (target && target !== open && (brain.files[target] || dealGraph.pages.has(target))) openWiki(target); });

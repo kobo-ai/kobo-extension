@@ -1,10 +1,11 @@
 // KOBO Brain side panel: scan the marked passage, let the user decide and edit, then save.
+import { dealIndex, sourcePath, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
 import { DEALS_KEY, loadDeals, saveDealNote } from './lib/deals.js';
 import * as B from './lib/brain.js';
 import * as T from './lib/trust.js';
 import { Graph } from './lib/graph.js';
 import { wordmark } from './lib/mark.js';
-import { categoryPicker, el, renderFile, download, summary } from './lib/ui.js';
+import { categoryPicker, el, renderFile, download } from './lib/ui.js';
 import { playScan, settle, findingList, receipt } from './lib/scanview.js';
 
 const $ = (id) => document.getElementById(id);
@@ -22,6 +23,7 @@ const graph = new Graph($('graph'), { labels: false, onOpen: (path) => chrome.ta
 const brand = wordmark(); $('brand').append(brand);
 let picker;
 let dealList = [];
+let dealGraph = dealIndex([]);
 function destinations() {
   const menu = $('destination');
   const previous = menu.value; // Never redirect a pending save to the brain if another tab removes its deal.
@@ -38,7 +40,7 @@ const host = () => { try { return new URL(pending.url).hostname; } catch { retur
 const fail = (m) => { $('error').textContent = m || ''; $('error').hidden = !m; };
 
 function show() {
-  $('stats').textContent = summary(B.stats(brain));
+  $('stats').textContent = graphSummary(brain, dealGraph);
   $('scan').hidden = step !== 'scan' && step !== 'found';
   $('found').hidden = step !== 'found';
   $('capture').hidden = step !== 'edit';
@@ -128,9 +130,11 @@ $('capture').addEventListener('submit', async (e) => {
   try {
     if (dealId) {
       const deal = dealList.find(d => d.id === dealId);
-      await saveDealNote(dealId, { captureId: 'web-' + pending.at, pageTitle: pending.pageTitle, title: $('c-title').value.trim() || pending.pageTitle || 'Web passage', text: body(), url: B.sourceURL(pending.url) }, keep);
+      const captureId = 'web-' + pending.at;
+      await saveDealNote(dealId, { captureId, pageTitle: pending.pageTitle, title: $('c-title').value.trim() || pending.pageTitle || 'Web passage', text: body(), url: B.sourceURL(pending.url) }, keep);
       await chrome.storage.local.remove('kobo.pending');
-      pending = null; shown = null; step = 'saved';
+      pending = null; shown = sourcePath(dealId, captureId); step = 'saved';
+      graph.select(shown);
       $('doc').replaceChildren(el('p', { text: 'Saved to ' + deal.name + '.' }));
       $('receipt').replaceChildren(receipt(lastChecks));
       settle(); show(); return;
@@ -140,7 +144,7 @@ $('capture').addEventListener('submit', async (e) => {
     await T.record({ source: 'page', title: B.display(path), origin: host(), found: removed, decision: `Saved${removed ? ` without ${plural(removed, 'hidden item')}` : ''}${keep && inspection.wording ? `${removed ? ',' : ''} flagged wording kept` : ''}`, findings: inspection.findings });
     await chrome.storage.local.remove('kobo.pending');
     pending = null; shown = path; step = 'saved';
-    graph.set(Object.keys(brain.files), B.links(brain), { highlight: path }); graph.status((p) => B.trust(brain.files[p]));
+    drawBrainGraph(graph, brain, dealGraph, path);
     $('receipt').replaceChildren(receipt(lastChecks));
     $('doc').replaceChildren(renderFile(path, brain.files[path].text, { exists: (p) => p in brain.files, onOpen: (p) => chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + encodeURI(p)) }) }));
     settle(); show(); graph.blink(); window.scrollTo(0, 0);
@@ -157,8 +161,8 @@ $('export').addEventListener('click', () => download(B.exportZip(brain), 'kobo-b
 async function refresh() {
   brain = await B.load();
   dealList = await loadDeals(); destinations();
-  graph.set(Object.keys(brain.files), B.links(brain), { highlight: shown });
-  graph.status((p) => B.trust(brain.files[p]));
+  dealGraph = dealIndex(dealList);
+  drawBrainGraph(graph, brain, dealGraph, shown);
   const next = (await chrome.storage.local.get('kobo.pending'))['kobo.pending'] || null;
   if (next && next.at !== handled) { pending = next; await begin(); }
   else if (!next && pending && step !== 'saved') { pending = null; step = shown ? 'saved' : 'idle'; }
@@ -167,7 +171,11 @@ async function refresh() {
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes[DEALS_KEY]) {
     dealList = changes[DEALS_KEY].newValue || [];
+    dealGraph = dealIndex(dealList);
+    if (shown?.startsWith('@deals/') && !dealGraph.pages.has(shown)) shown = null;
     destinations();
+    drawBrainGraph(graph, brain, dealGraph, shown);
+    show();
   }
   if (area === 'local' && (changes['kobo.pending'] || (changes['kobo.brain'] && step !== 'edit' && step !== 'found' && step !== 'scan'))) refresh(); });
 refresh();

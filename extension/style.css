@@ -27,7 +27,7 @@ h1,h2,h3{font-family:var(--display);font-weight:700;letter-spacing:-.02em;line-h
 .node:hover .dot,.node:focus-visible .dot{r:9px}
 .node .label{font:500 12px var(--body);fill:var(--mute);opacity:0;pointer-events:none;transition:opacity .15s}
 /* Keep inactive labels out of SVG layout as larger deal graphs move. */
-.graph:not(.with-labels) .node:not(:hover):not(:focus-visible):not(.is-selected) .label,
+.graph:not(.with-labels) .node:not(:hover):not(:focus-visible):not(.is-selected):not(.is-related) .label,
 .node:not(.is-new):not(.is-selected) .pulse { display: none; }
 .with-labels .node .label,.node:hover .label,.node:focus-visible .label,.node.is-selected .label{opacity:1}
 .node .pulse{fill:none;stroke:var(--g5);stroke-width:2;opacity:0}
@@ -193,3 +193,52 @@ select.addlink{border:1.5px dashed #9fb3a2;border-radius:99px;padding:4px 8px;ba
 .deal-claude { border-block: 1px solid #cbd9cf; padding-block: .8rem; }
 .deal-claude h3 { margin-top: 0; }
 .deal-claude details { margin-top: .8rem; }
+
+.graph .selected-links { stroke: var(--g7); stroke-width: 2; pointer-events: none; }
+.node[data-kind=deal] .dot { r: 9px; fill: var(--ink); stroke: var(--mint); stroke-width: 2.5; }
+.node[data-kind=source] .dot { r: 5px; fill: var(--panel); stroke: var(--g7); stroke-width: 2; }
+.node.is-related .label { font-weight: 650; opacity: 1; }
+.node:focus-visible .dot { stroke: var(--g7); stroke-width: 4; }
+.deal-dossier { max-width: 48rem; gap: 1.25rem; }
+.dossier-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-bottom: 1rem; border-bottom: 1px solid var(--line); }
+.dossier-head h1 { font-size: clamp(2rem,4vw,3rem); overflow-wrap: anywhere; margin: .25rem 0 .65rem; }
+.dossier-head .btn { align-self: center; }
+.stage-status { display: flex; align-items: center; gap: .6rem; color: var(--mute); }
+.stage-status strong { color: var(--g7); background: var(--mint50); border-radius: 2rem; padding: .2rem .7rem; }
+.wiki-section, .review-section { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: clamp(1rem, 3vw, 1.5rem); min-width: 0; }
+.wiki-section h2, .review-section h2 { font-size: 1.25rem; margin: 0 0 .85rem; }
+.wiki-section h3 { font-size: 1rem; margin: 1rem 0 .5rem; }
+.count, .source-id, .cite { font: 600 .8rem var(--mono); color: var(--g7); }
+.count { vertical-align: middle; background: var(--mint50); padding: .15rem .5rem; border-radius: 1rem; }
+.evidence-list { list-style: none; padding: 0; }
+.evidence-list li + li, .fact-table > div + div { border-top: 1px solid var(--soft); }
+.evidence-row { width: 100%; display: grid; align-items: center; grid-template-columns: auto 1fr auto; gap: .9rem; text-align: left; padding: .8rem .25rem; background: transparent; border: 0; border-radius: 4px; cursor: pointer; }
+.evidence-row:hover { background: var(--bg); }
+.source-id { background: var(--mint50); padding: .45rem; border-radius: 5px; }
+.evidence-title { display: grid; gap: .2rem; min-width: 0; overflow-wrap: anywhere; }
+.evidence-title small, .fact-table dt { color: var(--mute); }
+.fact-table > div { display: grid; grid-template-columns: minmax(7rem, 32%) minmax(0, 1fr); gap: .75rem; padding: .65rem 0; }
+.fact-table dd, .evidence-text { overflow-wrap: anywhere; white-space: pre-wrap; }
+.evidence-text { font-size: 1rem; line-height: 1.65; }
+.cite, .back-to-deal { border: 0; background: var(--mint50); padding: .3rem .5rem; cursor: pointer; border-radius: 4px; }
+.back-to-deal, .original-source { color: var(--g7); font-weight: 600; }
+.original-source { display: inline-block; margin-top: .75rem; }
+.deal-dossier :focus-visible { outline: 2px solid var(--g7); outline-offset: 2px; }
+.review-section { display: grid; gap: .8rem; }
+.review-section h2, .review-section h3 { margin: 0; }
+.review-section > .btn { justify-self: start; }
+@media (max-width: 1040px) {
+  .stage-top .legend { display: none; }
+  .stage-top { flex-wrap: wrap; }
+}
+@media (max-width: 600px) {
+  .seg button { padding: .5rem .65rem; }
+  .stage-top { gap: .35rem; }
+  .stage-top > .ctl { gap: .35rem; }
+  .fact-table > div { grid-template-columns: 1fr; gap: .2rem; }
+}
+.stage-top { flex-wrap: wrap; }
+.wiki { padding-top: calc(var(--toolbar-height, 36px) + 2.25rem); }
+#deal-legend { display: inline-flex; align-items: center; gap: 6px; }
+.legend-deal { background: var(--ink); }
+.legend-source { background: var(--panel); border: 2px solid var(--g7); }

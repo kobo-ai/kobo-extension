@@ -20,7 +20,7 @@ Chrome keeps the brain and its scan history in the extension’s local storage f
 
 Open **Deal review → New deal** and enter a company name. Use **Add source** for call notes or a deck excerpt. Give it a source name and date, plus an optional URL and a question for the founder. **Copy from brain** lets you review and trim one saved page. To capture a web quote directly, select the passage, choose **Save to KOBO brain**, then select the deal under **Save to** in the side panel.
 
-Each deal starts in **Screening**. Select a stage to see its fields. Use **Edit fields** to record what you know and optionally cite a saved source. **Move to…** changes the current stage. Earlier answers stay with the deal. The Brain graph, sidebar search and Wiki show a live deal page with its stage, recorded fields and source references.
+Each deal starts in **Screening**. Select a stage to see its fields. Use **Edit fields** to record what you know and optionally cite a saved source. **Move to…** changes the current stage. Earlier answers stay with the deal. In the Brain, every saved source has its own node linked to its deal. Open a source to read the excerpt, follow the original URL, and see which stage fields cite it. The deal overview lists all sources and stage data. **Show in brain** highlights the selected page and its connections.
 
 ### Use the deal in Claude Desktop
 

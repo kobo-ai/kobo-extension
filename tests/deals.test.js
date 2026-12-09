@@ -51,6 +51,8 @@ async function run() {
     await panel.getByLabel('Title', { exact: true }).fill('March deck');
     await panel.getByRole('button', { name: 'Save', exact: true }).click();
     await panel.getByText('Saved to Signal.', { exact: true }).waitFor();
+    await panel.locator('.node.is-selected[data-kind=source]').waitFor();
+    assert.equal(await panel.locator('.node.is-related[data-kind=deal]').count(), 1);
     await page.getByText('Notes and sources (2)', { exact: true }).waitFor();
     assert.equal(await sw.evaluate(async () => (await chrome.storage.local.get('kobo.brain'))['kobo.brain']), undefined);
     // Bring a legacy Brain into this profile after the deals already exist.
@@ -81,7 +83,23 @@ async function run() {
     await btn('Save fields').click();
     await page.getByText('18 paying accounts [S1]', { exact: true }).waitFor();
     await page.getByRole('button', { name: 'Signal First call', exact: true }).click();
-    await page.locator('#wiki').getByText(/Traction: 18 paying accounts/).waitFor();
+    const wiki = page.locator('#wiki');
+    await wiki.getByText('18 paying accounts', { exact: false }).waitFor();
+    await btn('Show in brain').click();
+    assert.equal(await page.locator('.node.is-related[data-kind=source]').count(), 2);
+    assert.equal(await page.locator('.node[data-kind=source]').count(), 3);
+    await page.getByRole('button', { name: 'Open Call with founder · Source S1 for Signal', exact: true }).press('Enter');
+    await wiki.getByRole('heading', { name: 'Saved evidence' }).waitFor();
+    await wiki.getByText('18 paying accounts', { exact: true }).waitFor();
+    await page.reload();
+    await wiki.getByRole('heading', { name: 'Call with founder' }).waitFor();
+    await btn('‹ Signal').click();
+    await wiki.getByRole('button', { name: /S2 March deck/ }).click();
+    assert.equal(await wiki.getByRole('link', { name: 'Open original source' }).getAttribute('href'), 'https://example.org/pilots?period=q1#detail');
+    await btn('‹ Signal').click();
+    await wiki.getByRole('button', { name: 'S1', exact: true }).click();
+    await wiki.getByRole('heading', { name: 'Cited in stage data' }).waitFor();
+    await btn('‹ Signal').click();
     await btn('Open deal review').click();
     await page.reload();
     await btn('Disconnect folder').waitFor();
@@ -135,6 +153,7 @@ async function run() {
     await btn('Remove note').click(); await btn('Remove').click();
     await page.getByText('Notes and sources (0)', { exact: true }).waitFor();
     assert.equal(await btn('Export for Claude or ChatGPT').count(), 0);
+    assert.equal(await page.locator('.node[data-kind=source]').count(), 3);
     await btn('Remove deal').click(); await btn('Remove').click();
     await page.getByText('Notes and sources (3)', { exact: true }).waitFor();
     await btn('Disconnect folder').click();

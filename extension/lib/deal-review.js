@@ -154,7 +154,7 @@ export function setupDealReview(host, overlay, getBrain) {
       values.append(el('dt', { text: name }), el('dd', { text: (point?.value || '—') + (index < 0 ? '' : ' [S' + (index + 1) + ']') }));
     }
 
-    return el('section', {}, el('h2', { text: 'Current stage · ' + current.name }), steps,
+    return el('section', { class: 'review-section' }, el('h2', { text: 'Current stage · ' + current.name }), steps,
       el('h3', { text: stage.name }), values, el('div', { class: 'row' }, button('Edit fields', editFields),
         stage === current ? null : button('Move to ' + stage.name, async () => {
           try { await moveDeal(deal.id, stage.id); } catch (err) { error.textContent = err.message; }
@@ -220,24 +220,27 @@ export function setupDealReview(host, overlay, getBrain) {
       const picker = el('select', { 'aria-label': 'Selected deal' }, ...deals.map(d => el('option', { value: d.id, text: d.name })));
       picker.value = deal.id; picker.onchange = () => pick(picker.value);
       inner.append(el('div', { class: 'row deal-picker' }, field('Deal', picker), button('New deal', newDeal)),
-        pipeline(deal), el('h2', { text: 'Next call prep' }), claude(deal));
+        pipeline(deal));
+      const prep = el('section', { class: 'review-section' }, el('h2', { text: 'Next call prep' }));
       const notes = deal.notes;
 
-      if (notes.length || Object.values(deal.points || {}).some(points => Object.keys(points).length)) inner.append(el('ul', { class: 'deal-questions' }, ...callQuestions(notes).map(q => el('li', { text: q }))),
+      if (notes.length || Object.values(deal.points || {}).some(points => Object.keys(points).length)) prep.append(el('ul', { class: 'deal-questions' }, ...callQuestions(notes).map(q => el('li', { text: q }))),
         button('Export for Claude or ChatGPT', () => preview(deal)));
-      else inner.append(el('p', { class: 'muted', text: 'Add your first source to prepare a call brief.' }));
+      else prep.append(el('p', { class: 'muted', text: 'Add your first source to prepare a call brief.' }));
       const copyPage = button('Copy from brain', () => noteForm(deal, null, true));
       copyPage.disabled = !Object.keys(getBrain().files).some(p => !['README.md', 'AGENTS.md'].includes(p));
-      inner.append(el('h3', { text: 'Notes and sources (' + notes.length + ')' }),
+      const evidence = el('section', { class: 'review-section' }, el('h2', { text: 'Notes and sources (' + notes.length + ')' }),
         el('div', { class: 'row' }, button('Add source', () => noteForm(deal)), copyPage));
 
       for (const [i, note] of notes.entries()) {
-        inner.append(el('details', { class: 'deal-note' }, el('summary', { text: '[S' + (i + 1) + '] ' + note.title + ' · ' + note.date }),
+        evidence.append(el('details', { class: 'deal-note' }, el('summary', { text: '[S' + (i + 1) + '] ' + note.title + ' · ' + note.date }),
           el('p', { class: 'deal-text', text: note.text }), note.url ? el('a', { href: note.url, target: '_blank', rel: 'noreferrer', text: note.url }) : null,
           el('div', { class: 'row' }, button('Edit note', () => noteForm(deal, note)),
             button('Remove note', () => confirmRemoval('Remove this note from ' + deal.name + '?', () => removeNote(deal.id, note.id))))));
       }
 
+      prep.append(claude(deal));
+      inner.append(evidence, prep);
       inner.append(el('p', { class: 'muted', text: 'Disconnecting or removing a deal leaves its last shared file in your chosen folder.' }),
         el('button', { type: 'button', class: 'quiet', text: 'Remove deal', onclick: () =>
           confirmRemoval('Remove ' + deal.name + ' and all its notes?', () => removeDeal(deal.id)) }));

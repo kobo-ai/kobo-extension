@@ -10,10 +10,11 @@ export class Graph {
     this.host = host; this.labels = labels; this.onOpen = onOpen;
     this.nodes = new Map(); this.edges = []; this.drag = null; this.running = false; this.tick = 0;
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.root = svg('svg', { class: 'graph', role: 'img', 'aria-label': 'Brain graph: files as dots, links as lines' }, host);
+    this.root = svg('svg', { class: 'graph', role: 'group', 'aria-label': 'Brain graph of pages, deals and sources' }, host);
     this.gLinks = svg('g', { class: 'g-links' }, this.root);
     this.spokes = svg('path', { class: 'spoke', fill: 'none' }, this.gLinks);
     this.links = svg('path', { class: 'link', fill: 'none' }, this.gLinks);
+    this.selectedLinks = svg('path', { class: 'selected-links', fill: 'none' }, this.gLinks);
     this.gNodes = svg('g', { class: 'g-nodes' }, this.root);
     this.hub = svg('g', { class: 'hub' }, this.root);
     svg('circle', { r: 56, class: 'hub-halo' }, this.hub);
@@ -44,7 +45,7 @@ export class Graph {
   }
 
   /** Replace the data. Paths that were not there before grow in. */
-  set(paths, edges, { highlight = null } = {}) {
+  set(paths, edges, { highlight = null, pages } = {}) {
     const keep = new Set(paths.filter((p) => p !== 'README.md'));
     for (const [path, node] of this.nodes) if (!keep.has(path)) { node.el.remove(); this.nodes.delete(path); }
     const fresh = this.nodes.size > 0;
@@ -60,11 +61,27 @@ export class Graph {
       const label = svg('text', { class: 'label', y: 22, 'text-anchor': 'middle' }, el); label.textContent = display(path);
       const tip = svg('title', {}, el); tip.textContent = path;
       const node = { path, el, x: this.w / 2 + Math.cos(angle) * radius, y: this.h / 2 + Math.sin(angle) * radius, vx: 0, vy: 0, phase: Math.random() * 6.28 };
+      const parent = this.nodes.get(pages?.get(path)?.parent);
+      if (parent) {
+        node.x = parent.x + Math.cos(angle) * 55 * this.scale;
+        node.y = parent.y + Math.sin(angle) * 55 * this.scale;
+      }
       el.addEventListener('pointerdown', (e) => { this.drag = { node, moved: false }; el.setPointerCapture?.(e.pointerId); e.preventDefault(); });
       el.addEventListener('click', () => { if (!this.dragged) this.onOpen(path); });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onOpen(path); } });
       this.nodes.set(path, node);
       if (fresh) setTimeout(() => el.classList.remove('is-new'), 2400);
+    }
+    for (const [path, page] of pages || []) {
+      const node = this.nodes.get(path);
+      const full = page.note ? page.note.title + ' · Source ' + page.ref + ' for ' + page.deal.name : page.deal.name + ' · Deal';
+      if (node.caption === full) continue;
+      node.caption = full;
+      node.el.dataset.kind = page.kind;
+      node.el.querySelector('title').textContent = full;
+      node.el.setAttribute('aria-label', 'Open ' + full);
+      const label = page.label.length > 32 ? page.label.slice(0, 31) + '…' : page.label;
+      node.el.querySelector('.label').textContent = label;
     }
     this.root.classList.toggle('with-labels', this.labels);
     this.edges = edges.filter(([a, b]) => (this.nodes.has(a) || a === 'README.md') && (this.nodes.has(b) || b === 'README.md'));
@@ -79,7 +96,21 @@ export class Graph {
   /** Show each file's trust status: status(path) returns 'scanned' | 'cleaned' | 'unscanned'. */
   status(of) { for (const [p, node] of this.nodes) { const s = of(p); node.el.classList.toggle('had-hidden', s === 'cleaned'); node.el.classList.toggle('is-unscanned', s === 'unscanned'); } }
 
-  select(path) { for (const [p, node] of this.nodes) node.el.classList.toggle('is-selected', p === path); }
+  select(path) {
+    this.selectedDealPage = this.nodes.get(path)?.el.dataset.kind ? path : null;
+    const neighbors = new Set();
+    if (this.selectedDealPage) {
+      for (const [a, b] of this.edges) {
+        if (a === path) neighbors.add(b);
+        if (b === path) neighbors.add(a);
+      }
+    }
+    for (const [p, node] of this.nodes) {
+      node.el.classList.toggle('is-selected', p === path);
+      node.el.classList.toggle('is-related', neighbors.has(p));
+    }
+    this.start();
+  }
 
   point(name) { return name === 'README.md' ? { x: this.w / 2, y: this.h / 2 } : this.nodes.get(name); }
 
@@ -129,12 +160,15 @@ export class Graph {
       n.x = Math.min(this.w - 24, Math.max(24, n.x)); n.y = Math.min(this.h - 30, Math.max(20, n.y));
       n.el.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`);
     }
-    const spokes = [], links = [];
+    const spokes = [], links = [], selected = [];
     for (const [a, b] of this.edges) {
       const p = this.point(a), q = this.point(b);
       const group = a === 'README.md' || b === 'README.md' ? spokes : links;
-      group.push(`M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`);
+      const segment = `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+      group.push(segment);
+      if (a === this.selectedDealPage || b === this.selectedDealPage) selected.push(segment);
     }
+    this.selectedLinks.setAttribute('d', selected.join(''));
     this.spokes.setAttribute('d', spokes.join(''));
     this.links.setAttribute('d', links.join(''));
     if ((this.still || this.paused) && this.heat <= 0.02 && !this.drag) { this.running = false; return; }
