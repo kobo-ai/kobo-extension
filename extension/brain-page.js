@@ -1,6 +1,7 @@
 import { dealPath, dealIndex, dealWiki, sourceWiki, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
 import { DEALS_KEY, currentStage, stageSummary, loadDeals } from './lib/deals.js';
 import { setupDealReview } from './lib/deal-review.js';
+import { showUpdates } from './lib/updates.js';
 import { setupDrive } from './lib/drive-ui.js';
 // KOBO Brain page: the same Markdown files as a graph (Brain), as readable pages (Wiki), and the scan record (Trust).
 import { claudeInstaller } from './lib/claude.js';
@@ -533,6 +534,7 @@ $('claude').addEventListener('click', () => {
 $('import').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) importFile(file); });
 $('folder-input').addEventListener('change', (e) => { const list = F.fromInput(e.target.files); const first = e.target.files[0]; const name = first && first.webkitRelativePath ? first.webkitRelativePath.split('/')[0] : 'Folder'; e.target.value = ''; if (list.length) folderScan(list, name); });
+$('update-extension').addEventListener('click', () => showUpdates($('sheet')));
 $('feedback').addEventListener('click', () => {
   const body = ['What I tried:', '', 'What worked:', '', 'What did not work or was unclear:', '', 'What I would use this for:', '', `(KOBO Brain ${VERSION}, ${paths().length} files in my brain)`].join('\n');
   window.open(`mailto:${FEEDBACK_TO}?subject=${encodeURIComponent('KOBO Brain ' + VERSION + ' feedback')}&body=${encodeURIComponent(body)}`);

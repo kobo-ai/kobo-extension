@@ -6,7 +6,9 @@ KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Ope
 
 1. Download the [Chrome extension ZIP](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-extension.zip).
 2. Unzip it somewhere permanent. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose the extracted folder containing `manifest.json`. From a source checkout, choose `extension/`.
-3. Pin **KOBO Brain** and open it. Create a brain or explore the example company. When updating an unpacked installation, export your brain, update the files in the same folder and click **Reload** in Chrome.
+3. Pin **KOBO Brain** and open it. Create a brain or explore the example company.
+
+**Updating a test install** — Open **Update extension** at the bottom of the KOBO sidebar (under **Library** on small screens). Download the matching ZIP from the [team builds](https://github.com/verun-ai/kobo-extension/releases), unzip it, and copy its contents into the folder you originally loaded. Choose **Reload extension** and reopen KOBO. For older builds, use **Reload** on KOBO’s card in the browser’s extensions page. Keeping the same folder and edition preserves your notes and deals.
 
 ## Save a passage
 

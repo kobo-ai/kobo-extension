@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.0
+
+- Create or pick a topic when saving a passage. Link existing notes from the Brain and read the topic’s members in separate rows.
+- Open **Update extension** in the sidebar for build downloads and an in-place reload.
+
 ## 0.4.0
 
 - Add optional one-way sync to a native Google Doc in OAuth-configured Chrome builds.

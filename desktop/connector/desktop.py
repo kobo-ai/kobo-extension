@@ -16,7 +16,7 @@ from mcp.server.mcpserver import MCPServer
 
 from connector.local import LocalBrain, LocalError
 
-VERSION = '0.4.0'
+VERSION = '0.5.0'
 INSTRUCTIONS = (
     'This is the user\'s company brain: linked Markdown files in a folder on their computer, behind a trust filter. '
     'Before answering questions about the company, call brain_overview, then brain_read for README.md and the files it links to. '

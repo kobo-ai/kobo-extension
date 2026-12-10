@@ -1,4 +1,4 @@
-KOBO Brain 0.4.0 — test build (not from the Chrome Web Store)
+KOBO Brain 0.5.0 — test build (not from the Chrome Web Store)
 
 Install
 1. Unzip this folder somewhere you will keep it.
@@ -6,6 +6,9 @@ Install
 3. Switch on "Developer mode" (top right).
 4. Click "Load unpacked" and choose the unzipped folder containing manifest.json.
 5. Click the puzzle icon in the toolbar and pin KOBO Brain.
+
+Update
+Open Update extension in the KOBO sidebar. Download the matching ZIP, copy its contents into the original folder, then choose Reload extension. Keep Developer mode on.
 
 Use
 - Click the KOBO icon: your brain opens in a tab. Choose "Explore a sample" or "Create a brain".
