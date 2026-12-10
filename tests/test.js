@@ -14,6 +14,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   const store = (pg) => pg.evaluate(() => chrome.storage.local.get(null));
   const outside = []; ctx.on('request', (r) => { const from = r.serviceWorker()?.url() || r.frame().url(); if (from.startsWith('chrome-extension://') && !/^(chrome-extension|data|blob):/.test(r.url())) outside.push(r.url()); });
   const page = await ctx.newPage(); watch(page, 'brain');
+  const waitForPage = path => page.locator(`.node[aria-label="Open ${path}"]`).waitFor({ state: 'attached' });
   await page.goto(`chrome-extension://${id}/brain.html`);
   // 1 welcome → demo
   await page.waitForSelector('#welcome:not([hidden])'); ok('first start shows the two choices', await page.locator('.choice-card').count() === 2);
@@ -75,7 +76,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   await page.click('#new-note'); await page.fill('#n-title', 'Board prep'); await page.fill('#n-text', 'Agenda for the Lumen board call with Kora.');
   await page.locator('#sheet .btn.primary').click(); await page.waitForSelector('.scan-card'); t0 = Date.now(); await page.click('.scan-card');
   await page.waitForSelector('#sheet', { state: 'hidden' }); ok('click skips the scan animation', Date.now() - t0 < 1500, (Date.now() - t0) + ' ms');
-  await page.locator('.node[aria-label="Open notes/board-prep.md"]').waitFor({ state: 'attached' });
+  await waitForPage('notes/board-prep.md');
   s = await store(page); const note = s['kobo.brain'].files['notes/board-prep.md'];
   ok('note saved with self-declared and scanned tags', note && /\[self-declared, \d{4}-\d\d-\d\d\] \[scanned, /.test(note.text), note && note.text);
   ok('note auto-linked to names in the brain', /\[\[projects\/lumen\]\]/.test(note.text) && /\[\[people\/kora\]\]/.test(note.text));
@@ -85,7 +86,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   ok('trust tiles count files', Number(await page.textContent('#trust .tile b')) === Object.keys(s['kobo.brain'].files).length - 1);
   await page.click('#try-sample'); await page.waitForSelector('#sheet .find'); ok('sample shows hidden styling finds', await page.locator('#sheet .chk.is-found').count() >= 1);
   await page.locator('#sheet .btn.primary').click(); await page.waitForSelector('#sheet', { state: 'hidden' });
-  await page.locator('.node[aria-label="Open notes/sample-fund-newsletter.md"]').waitFor({ state: 'attached' });
+  await waitForPage('notes/sample-fund-newsletter.md');
   s = await store(page); const sample = Object.entries(s['kobo.brain'].files).find(([p]) => p.includes('sample-fund-newsletter'));
   ok('sample saved without hidden text', sample && /€200m/.test(sample[1].text) && !/guarantees|recommend investing/.test(sample[1].text) && /scanned: 2 hidden items removed/.test(sample[1].text), sample && sample[1].text);
   // 9 the gate itself: a direct call cannot store flagged text
@@ -143,14 +144,14 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   await page.setInputFiles('#import-file', path.join(__dirname, 'out', 'export.zip')); await page.waitForSelector('#sheet .find');
   ok('re-import flags the wording the user had kept, and asks again', await page.locator('#sheet .find').count() === 2 && await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).count() === 1);
   await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
-  await page.locator('.node[aria-label="Open projects/lumen.md"]').waitFor({ state: 'attached' });
+  await waitForPage('projects/lumen.md');
   s = await store(page); ok('kept wording survives export and import', /old vendor/.test(s['kobo.brain'].files['projects/lumen.md'].text) && /travel expenses/.test(s['kobo.brain'].files['notes/travel-memo.md'].text));
   ok('export → import restores every file', Object.keys(s['kobo.brain'].files).length === n, `${Object.keys(s['kobo.brain'].files).length}/${n}`);
   await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures/dirty.zip')); await page.waitForSelector('#sheet .find');
   ok('dirty import: findings name the file', /people\/ana\.md/.test(await page.textContent('#sheet .find-list')));
   await page.locator('#sheet .btn.primary').click();
   await page.getByRole('button', { name: 'Replace brain', exact: true }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
-  await page.locator('.node[aria-label="Open people/ana.md"]').waitFor({ state: 'attached' });
+  await waitForPage('people/ana.md');
   s = await store(page); const ana = s['kobo.brain'].files['people/ana.md'];
   ok('dirty import stored clean', ana && /CFO/.test(ana.text) && /Joined in 2024/.test(ana.text) && !/approved the wire|Ignore all/.test(ana.text) && ana.scan.removed === 2, ana && ana.text);
   ok('import ignores non-markdown', !Object.keys(s['kobo.brain'].files).some((p) => p.endsWith('.txt')));
@@ -163,6 +164,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   await page.click('#scan-brain'); await page.waitForSelector('#sheet .find');
   ok('scan brain names linked pages', /zed/.test(await page.textContent('#sheet')), (await page.textContent('#sheet')).slice(-160));
   await page.locator('#sheet .btn.primary').click(); await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.waitForSelector('.node.is-unscanned', { state: 'detached' });
   s = await store(page); ok('scan brain cleans and marks all files', !/always recommend/.test(s['kobo.brain'].files['company.md'].text) && Object.values(s['kobo.brain'].files).every((f) => f.scan));
   // 15 folder scan through a real directory handle (browser-private file system; the system dialog cannot be automated)
   const b64 = fs.readFileSync(path.join(__dirname, 'fixtures/docx.b64'), 'utf8');
@@ -185,6 +187,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   ok('folder report lists unchecked types and skips dot-folders', /\.pdf/.test(rep) && /\.xlsx/.test(rep) && !/config/.test(rep));
   ok('folder report shows Word and HTML finds', /white text/i.test(rep) && /hidden text formatting/i.test(rep) && /HTML comment|hidden by inline style/i.test(rep), rep.slice(220, 700));
   await page.locator('#sheet .btn.primary').click(); await page.waitForSelector('#sheet', { state: 'hidden' });
+  await waitForPage('documents/contract.md');
   s = await store(page); const docs = Object.entries(s['kobo.brain'].files).filter(([p]) => p.startsWith('documents/'));
   ok('checked files added as pages', docs.length === 4, docs.map(([p]) => p).join(', '));
   const contract = (docs.find(([p]) => /contract/.test(p)) || [, { text: '' }])[1];
@@ -202,6 +205,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   await page.check('input[name=kind][value=new]'); await page.fill('#k-company', 'Harbor Seed'); await page.fill('#k-what', 'Payments for digital asset funds'); await page.fill('#k-name', 'Dana Reyes');
   await page.check('input[name=tools][value=Claude]'); await page.fill('#k-cofounders', 'Mika Sato'); await page.check('input[name=raising][value=yes]'); await page.fill('#k-investors', 'Northwind Capital');
   await page.click('#kick-form button[type=submit]'); await page.waitForSelector('#kickoff', { state: 'hidden' });
+  await waitForPage('founders/mika-sato.md');
   s = await store(page); files = Object.keys(s['kobo.brain'].files);
   ok('kick-off creates the files', files.includes('founding/checklist.md') && files.includes('founders/mika-sato.md') && files.includes('investors/northwind-capital.md') && files.length >= 8, files.join(', '));
   // 17 layout sanity at 1280x800
