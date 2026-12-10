@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.6.0
+
+- Open Deals to see the pipeline by stage. Each card shows its source count.
+- Move a deal with the Stage dropdown. Open saved evidence or the original website from its source list.
+- Enter a source domain such as kobonow.com and KOBO adds HTTPS.
+
 ## 0.5.0
 
 - Create or pick a topic when saving a passage. Link existing notes from the Brain and read the topic’s members in separate rows.

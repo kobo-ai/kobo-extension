@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KOBO Brain",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Keep linked Markdown notes locally, capture web sources, and optionally sync a reading copy to Google Drive.",
   "minimum_chrome_version": "116",
   "icons": {

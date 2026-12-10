@@ -1,5 +1,5 @@
 [project]
 name = "kobo-brain-desktop"
-version = "0.5.0"
+version = "0.6.0"
 requires-python = ">=3.11"
 dependencies = ["mcp==2.3.0"]
