@@ -1,6 +1,6 @@
 # KOBO Brain
 
-KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Open the graph to explore relationships or use the wiki to search, edit, and follow a quote back to its source. The optional Claude Desktop connector reads an exported brain from a folder you choose.
+KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Open the graph to explore relationships or use the wiki to search, edit, and follow a quote back to its source. The optional Claude Desktop connector reads your Brain pages and deals from one live local workspace.
 
 ## Install in Chrome
 
@@ -12,7 +12,7 @@ KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Ope
 
 ## Save a passage
 
-Select text on a web page, right-click, and choose **Save to KOBO brain**. Review the findings and save. Web captures include a clickable HTTP or HTTPS source address with the page path, query, and fragment. This address also travels with the Markdown export. Consider the contents of source links before sharing your notes.
+Select text on a web page, right-click, and choose **Save to KOBO brain**. Clean passages open for editing immediately. If KOBO flags anything, review the findings before saving. Web captures include a clickable HTTP or HTTPS source address with the page path, query, and fragment. This address also travels with the Markdown export. Consider the contents of source links before sharing your notes.
 
 To group passages by subject, enter or pick a **Topic** when saving to the company brain. After saving, choose **Link more dots**, select existing note dots, and click **Link dots**. You can also start from **Brain → Link to topic**. Topics are Markdown pages under `topics/` and travel with a brain export.
 
@@ -22,19 +22,13 @@ Chrome keeps the brain and its scan history in the extension’s local storage f
 
 ## Deal review and next-call prep
 
-Select a deal in **Brain** to see its stage and sources. Open any source or stage citation to read the evidence. Above each source, the deal name opens its overview and **Brain** highlights the source in the graph. Use your browser’s Back button to retrace your steps. On smaller screens, **Library** opens search and saved pages.
+Select a deal in **Brain** to see its stage and sources. Open any source or stage citation to read the evidence. Above each source, the deal name opens its editable page. **Show in Brain** highlights the source in the graph. Use your browser’s Back button to retrace your steps. On smaller screens, **Library** opens search and saved pages.
 
 Open **Deals** for a pipeline grouped by stage. Select a card to review its sources, or choose **New deal** to add a company. Use **Add source** for call notes or a deck excerpt. Give it a source name and date, plus an optional URL and a question for the founder. **Copy from brain** lets you review and trim one saved page. To capture a web quote directly, select the passage, choose **Save to KOBO brain**, then select the deal under **Save to** in the side panel.
 
-Each deal starts in **Screening**. Use the **Stage** dropdown to move the deal. Expand another stage to inspect or edit its fields. Use **Edit fields** to record what you know and optionally cite a saved source. Earlier answers stay with the deal. In the Brain, every saved source has its own node linked to its deal. Open a source to read the excerpt, follow the original URL, and see which stage fields cite it. The deal overview lists all sources and stage data. On regular Wiki pages, **Show in brain** highlights the page and its connections.
+Each deal starts in **Screening**. Drag a deal card into another pipeline lane to change its stage, or open the deal and use the **Stage** dropdown. Expand another stage to inspect or edit its fields. Use **Edit fields** to record what you know and optionally cite a saved source. Earlier answers stay with the deal. In the Brain, every saved source has its own node linked to its deal. Open a source to read the excerpt, follow the original URL, and see which stage fields cite it. The deal name always opens its editable page. **Show in Brain** highlights the selected deal or source. Source numbers stay assigned after edits or deletions, including in exported briefs. On regular Wiki pages, **Show in brain** highlights the page and its connections.
 
-### Use the deal in Claude Desktop
-
-1. Under **Deals → Use in Claude Desktop**, choose a dedicated folder for the deal.
-2. Open **Set up Claude Desktop**, download the connector and open the `.mcpb` in Claude Desktop. Select the same folder and enable **KOBO Deal Review**.
-3. Ask Claude “Use KOBO to prepare my next founder call. Which claims need evidence?” It can read the current stage, gaps and cited notes. After an edit, ask Claude to check KOBO again.
-
-One deal can update a folder at a time. KOBO writes changes while the browser is running and shows the last update or a folder permission error. Claude reads the file on each tool call. Use **Disconnect folder** to stop updates. To switch deals, disconnect the first one, choose a separate folder for the next deal, and change the folder in the connector settings. Removing a deal or disconnecting leaves the last file on disk.
+Use **Connect Claude** in the sidebar to share the Brain and your deals with Claude Desktop. In Claude, ask “Use KOBO to prepare my next founder call for this deal.”
 
 For ChatGPT or Claude on the web, **Export for Claude or ChatGPT** lets you preview and download a text brief. Deal records stay separate from the company brain ZIP, Claude snapshot and Google Drive sync.
 
@@ -46,20 +40,24 @@ Edit in Chrome. The next sync replaces the document contents, including edits ma
 
 ## Backup and restore
 
-Choose **Export .zip** for a portable copy of the Markdown pages. Open it in an editor or restore it using **Import**. Import rebuilds the index, rechecks the text, and gives you a choice when it flags wording. Importing into a populated brain shows the file counts and lets you export the current brain before confirming replacement. The ZIP contains the pages and their written source tags. Scan history and browser preferences stay in your profile. The brain supports up to 200 files including its index.
+Choose **Export Brain notes** for a portable copy of the Markdown pages. Open it in an editor or restore it using **Import Brain notes**. Import rebuilds the index, rechecks the text, and gives you a choice when it flags wording. Importing into a populated brain shows the file counts and lets you export the current brain before confirming replacement. The ZIP contains the pages and their written source tags. Deals, deal sources, scan history and browser preferences stay in your profile. The brain supports up to 200 files including its index.
 
 ## Connect Claude Desktop
 
-1. In KOBO, choose **Connect Claude Desktop → Download for Claude**.
-2. Open **KOBO Brain.mcpb** from your downloads and approve the installation in Claude Desktop.
+1. Click **Connect Claude** in the sidebar. Setup selects **Brain pages** and **All deals, including new ones** by default. You can limit sharing before connecting.
+2. Click **Connect and download**, allow downloads, then open **KOBO Workspace.mcpb** in Claude Desktop and click **Install**.
 
-In a new Claude chat, ask **“What’s in my KOBO brain?”** The installer contains a read-only copy of all your saved pages at the time of download. Anyone with the installer can read those pages. Chrome prepares it on your device. Claude receives page content when it calls the connector. To refresh the copy, download a new installer and install it again. If Claude already has the snapshot and asks you to remove it first, remove **KOBO Brain Snapshot** in Claude’s extension settings and open the new file.
+KOBO creates one local workspace file under **Downloads → KOBO**. While the browser is running, edits update that file. Claude reads it on each call. Try “List my KOBO deals” or “What changed in my Brain notes?”
 
-Both installers require Claude Desktop with local UV extension support. First launch needs internet access to install the Python dependencies. An administrator may manage local extensions on a work device.
+Use **Manage Claude** to change sharing without reinstalling. **Advanced → Choose a custom folder** is available during setup. If you choose it, select the same folder when installing the connector in Claude. **Disconnect** stops updates and clears the shared file if it is accessible. KOBO reports if you need to delete the last copy yourself.
+
+If you used **KOBO Deal Review** or **KOBO Brain Snapshot**, install **KOBO Workspace** once, then disable the older connectors in Claude. The old deal file and snapshots retain their last copy. A one-time Brain snapshot remains available under **Advanced → Export Brain snapshot**.
+
+Claude Desktop requires local UV extension support. First launch needs internet access to install the Python dependencies.
 
 ### Let Claude edit a folder
 
-For editable Markdown files, choose **Export .zip** in Chrome and unzip the brain. Open the [folder connector](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-brain.mcpb), choose the folder containing `README.md`, and turn on **Allow writing notes**. This optional connector supports up to 200 pages and 64 MB of text. To bring edits back into Chrome, zip the folder and import it. If both copies changed, reconcile the files before replacing either copy.
+For editable Markdown files, choose **Export Brain notes** in Chrome and unzip the brain. Open the [folder connector](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-brain.mcpb), choose the folder containing `README.md`, and turn on **Allow writing notes**. This optional connector supports up to 200 pages and 64 MB of text. To bring edits back into Chrome, zip the folder and import it. If both copies changed, reconcile the files before replacing either copy.
 
 ## Scanner coverage
 

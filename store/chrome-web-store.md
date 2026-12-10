@@ -31,6 +31,8 @@ Save, check and organize passages as linked notes that users can revisit with th
 
 | Dashboard permission | Justification to paste |
 | --- | --- |
+| offscreen | Creates a temporary local blob URL for the shared workspace file. |
+| downloads (optional) | Creates and refreshes the selected Brain and deal workspace file in Downloads. Reads its saved path for the connector and clears the history entry created for that file. |
 | storage | Saves the user’s notes, pending capture, scan log and sync state in their Chrome profile. |
 | unlimitedStorage | Supports imported Markdown collections and saved note content that can exceed the standard local storage quota. |
 | contextMenus | Adds the save command when the user selects text on a web page. |
@@ -40,7 +42,7 @@ Save, check and organize passages as linked notes that users can revisit with th
 | identity | On opt-in, obtains a Google OAuth token from Chrome to authorize the user’s Drive document. |
 | alarms | Schedules pending Drive updates and retries them after a connection failure. |
 | Optional host access to https://www.googleapis.com/* | Sends authenticated requests directly to Google Drive to locate, create and update KOBO’s document. Requested when the user connects. |
-| Remote code | No. Chrome runs JavaScript shipped in the package. Drive responses supply data. The optional downloadable Claude snapshot runs separately in Claude Desktop. |
+| Remote code | No. Chrome runs JavaScript shipped in the package. Drive responses supply data. The optional downloaded Claude connector runs separately in Claude Desktop. |
 
 **Data categories for the Drive release**
 
@@ -62,6 +64,6 @@ Use the public HTTPS address serving the extension-specific [privacy page](../ex
 
 1. Open KOBO Brain from Chrome’s extensions menu. Choose “Explore a sample.” Switch between Brain, Wiki and Trust. This part works without an account.
 2. On https://example.com, select a sentence. Right-click “Save to KOBO brain.” Give it the title “Store review,” choose a folder and save. Open the saved page in the wiki and follow its source link.
-3. Choose “Export .zip” to download the Markdown pages. “Connect Claude Desktop” → “Download for Claude” creates a separate snapshot installer locally.
+3. Choose “Export .zip” to download the Markdown pages. “Connect Claude” → “Connect and download” creates a read-only live connector for the selected Brain pages and deals.
 4. To test optional sync in the release build, use a Google account with Drive enabled in a signed-in Chrome profile. Choose “Google Drive sync” → “Connect Google Drive,” grant the requested permissions, and wait for “Saved to Drive.” Open the Google Doc and locate “Store review.”
 5. Edit the note in KOBO and save it. After the next sync, reopen the same Doc and verify the edit. Choose “Disconnect,” then edit the note in Chrome again. The existing Doc should retain its last synced contents. Delete the test Doc in Drive when finished.

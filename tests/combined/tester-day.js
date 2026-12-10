@@ -31,7 +31,6 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
     for (let i = 0; i < n; i++) {
       await pg.evaluate((k) => { const r = document.createRange(); r.selectNodeContents(document.querySelectorAll('.pick')[k]); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }, i);
       await sw.evaluate(async (u) => { const [tab] = await chrome.tabs.query({ url: u }); chrome.contextMenus.onClicked.dispatch({ menuItemId: 'kobo-save-selection', selectionText: 'x', pageUrl: tab.url, frameId: 0 }, tab); }, base + name + '.html');
-      await panel.waitForSelector('.scan-card'); await panel.click('.scan-card').catch(() => {});
       await panel.waitForSelector('#capture:not([hidden]), #found:not([hidden])', { timeout: 9000 });
       if (await panel.locator('#found').isVisible()) { alarms++; console.log(`  ! alarm on ${name} #${i}: ${(await panel.textContent('#found-list')).slice(0, 120)}`); await panel.click('#keep-clean'); await panel.waitForSelector('#capture:not([hidden])'); }
       await panel.fill('#c-title', `${name} ${i + 1}`); await panel.selectOption('#c-type', types[saves % types.length]);

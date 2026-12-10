@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.7.1
+
+- Drag a deal card between pipeline lanes to save its stage. Open a card to change the stage with the keyboard.
+- Reach the same editable deal from its graph dot, search result or source. Show in Brain highlights the exact source.
+- Keep source numbers stable across deletions, edits, next-call briefs and the Claude workspace.
+- Edit clean web captures immediately. Flagged passages still open for review.
+- Confirm before replacing a Brain with the sample. New note supports Escape, and the ZIP actions identify the Brain notes they contain.
+
+## 0.7.0
+
+- Connect Claude once from the sidebar. Share Brain pages and deals from one live workspace folder. Adjust what Claude reads without reinstalling.
+
+## 0.6.1
+
+- Connect a deal to Claude Desktop with one shared file in Downloads. Choose a custom folder under Advanced.
+
 ## 0.6.0
 
 - Open Deals to see the pipeline by stage. Each card shows its source count.

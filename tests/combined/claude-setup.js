@@ -26,11 +26,11 @@ async function run(extension, output) {
     });
     const outside = [];
     context.on('request', request => { if (/^https?:/.test(request.url())) outside.push(request.url()); });
-    await page.getByRole('button', { name: 'Connect Claude Desktop' }).click();
-    const modal = page.getByRole('dialog', { name: 'Connect Claude Desktop' });
-    assert.match(await modal.innerText(), /read-only copy of all 2 pages/);
+    await page.getByRole('button', { name: 'Connect Claude' }).click();
+    const modal = page.getByRole('dialog', { name: 'Connect Claude' });
+    await modal.getByText('Advanced', { exact: true }).click();
     const [download] = await Promise.all([
-      page.waitForEvent('download'), modal.getByRole('button', { name: 'Download for Claude' }).click(),
+      page.waitForEvent('download'), modal.getByRole('button', { name: 'Export Brain snapshot' }).click(),
     ]);
     assert.equal(download.suggestedFilename(), 'KOBO Brain.mcpb');
     await download.saveAs(output);

@@ -1,6 +1,6 @@
 // KOBO Brain side panel: scan the marked passage, let the user decide and edit, then save.
 import { dealIndex, dealPath, sourcePath, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
-import { DEALS_KEY, loadDeals, saveDealNote } from './lib/deals.js';
+import { DEALS_KEY, readDeals, loadDeals, saveDealNote } from './lib/deals.js';
 import * as B from './lib/brain.js';
 import * as T from './lib/trust.js';
 import { Graph } from './lib/graph.js';
@@ -57,6 +57,8 @@ function show() {
   $('scan').hidden = step !== 'scan' && step !== 'found';
   $('found').hidden = step !== 'found';
   $('capture').hidden = step !== 'edit';
+  $('graph').hidden = ['edit', 'scan', 'found'].includes(step);
+  $('open').classList.toggle('primary', step === 'idle' || step === 'saved');
   $('saved').hidden = step !== 'saved';
   $('link-more').hidden = !savedTopic || !brain.files[savedTopic];
   $('empty').hidden = step !== 'idle';
@@ -85,6 +87,9 @@ const body = () => (keep ? inspection.textKept : inspection.text);
 function edit() {
   $('destination').value = ''; destinations();
   step = 'edit';
+  $('links-field').open = false;
+  $('capture-checks').open = false;
+  $('capture-checks').querySelector('div').replaceChildren(receipt(inspection.checks));
   $('capture-topic').value = '';
   updateTopics();
   $('quote').textContent = body();
@@ -102,6 +107,7 @@ async function begin() {
   handled = pending.at; fail(''); keep = false;
   inspection = T.inspect(pending.text, { hidden: pending.pageScan ? pending.hidden || [] : null });
   lastChecks = inspection.checks;
+  if (!inspection.findings.length && inspection.textKept.trim()) { settle(); edit(); return; }
   step = 'scan'; show();
   const total = await playScan($('scan'), inspection.checks, { subject: [pending.pageTitle, host()].filter(Boolean).join(' · ') });
   if (pending !== current) return;
@@ -118,11 +124,10 @@ async function begin() {
     $('found-why').textContent = hidden && inspection.wording ? 'KOBO removes hidden text. Choose whether to keep the visible AI instructions.'
       : hidden ? 'KOBO removes hidden text before saving.'
         : 'This may be an AI instruction. Keep it if you intended to save it.';
-    $('keep-clean').textContent = hidden ? (inspection.wording ? 'Save without flagged text' : 'Save without hidden text') : 'Save without it';
+    $('keep-clean').textContent = 'Continue with cleaned text';
     $('keep-wording').hidden = !inspection.wording;
     $('keep-clean').disabled = !inspection.text.trim(); $('found-list').replaceChildren(findingList(inspection.findings)); step = 'found'; show(); return;
   }
-  await new Promise((r) => setTimeout(r, 500));
   if (pending === current) edit();
 }
 
@@ -203,7 +208,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
     updateTopics();
   }
   if (area === 'local' && changes[DEALS_KEY]) {
-    dealList = changes[DEALS_KEY].newValue || [];
+    dealList = readDeals(changes[DEALS_KEY].newValue);
     dealGraph = dealIndex(dealList);
     if (shown?.startsWith('@deals/') && !dealGraph.pages.has(shown)) shown = null;
     destinations();

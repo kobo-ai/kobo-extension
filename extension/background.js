@@ -1,4 +1,5 @@
 import { DEALS_KEY } from './lib/deals.js';
+import { refreshWorkspace } from './lib/workspace.js';
 import { refreshFolder } from './lib/deal-folder.js';
 import { startDriveSync } from './lib/drive-sync.js';
 
@@ -51,6 +52,8 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && (changes[DEALS_KEY] || changes['kobo.brain'])) refreshWorkspace();
   if (area === 'local' && changes[DEALS_KEY]) refreshFolder(changes[DEALS_KEY]);
 });
-chrome.runtime.onStartup.addListener(() => refreshFolder());
+chrome.runtime.onStartup.addListener(() => { refreshFolder(); refreshWorkspace(); });
+chrome.runtime.onInstalled.addListener(() => refreshWorkspace());

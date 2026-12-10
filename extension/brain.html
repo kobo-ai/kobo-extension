@@ -13,12 +13,12 @@
     <div class="library-head"><div id="brand"></div><button id="library-menu" class="ghost" type="button" aria-expanded="false" aria-controls="library">Library</button></div>
     <div id="library">
     <p class="eyebrow" id="company">Your company brain</p>
-    <input id="search" type="search" placeholder="Search notes and deals…" aria-label="Search the brain" autocomplete="off">
+    <input id="search" type="search" placeholder="Search notes, deals and sources…" aria-label="Search the brain" autocomplete="off">
     <ul class="files" id="files" aria-label="Files in this brain"></ul>
     <div class="stack">
       <button class="btn primary" id="new-note" type="button">+ New note</button>
-      <div class="row2"><button class="btn" id="export" type="button">Export .zip</button><button class="btn" id="import" type="button">Import</button></div>
-      <button class="btn" id="claude" type="button">Connect Claude Desktop</button>
+      <div class="row2"><button class="btn" id="export" type="button">Export Brain notes</button><button class="btn" id="import" type="button">Import Brain notes</button></div>
+      <button class="btn" id="claude" type="button">Connect Claude</button>
       <button class="btn" id="drive" type="button" hidden>Google Drive sync</button>
       <p class="muted" id="drive-status" role="status" hidden></p>
       <input id="import-file" type="file" accept=".zip,application/zip" hidden>
@@ -45,7 +45,7 @@
     </div>
     <div id="graph" tabindex="-1" class="view"></div>
     <article id="wiki" tabindex="-1" class="view wiki" hidden></article>
-    <section id="deals" class="view wiki" hidden aria-label="Deal review"></section>
+    <section id="deals" tabindex="-1" class="view wiki" hidden aria-label="Deal review"></section>
     <section id="trust" class="view trustv" hidden aria-label="Trust filter"></section>
     <div class="overlay" id="welcome" hidden>
       <div class="sheet"><h2>Your company brain</h2>

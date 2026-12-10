@@ -1,10 +1,10 @@
-import { dealPath, dealIndex, dealWiki, sourceWiki, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
-import { DEALS_KEY, currentStage, stageSummary, loadDeals } from './lib/deals.js';
+import { dealPath, dealIndex, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
+import { DEALS_KEY, currentStage, stageSummary, loadDeals, readDeals } from './lib/deals.js';
 import { setupDealReview } from './lib/deal-review.js';
 import { showUpdates } from './lib/updates.js';
 import { setupDrive } from './lib/drive-ui.js';
 // KOBO Brain page: the same Markdown files as a graph (Brain), as readable pages (Wiki), and the scan record (Trust).
-import { claudeInstaller } from './lib/claude.js';
+import { setupClaude } from './lib/workspace-ui.js';
 import * as B from './lib/brain.js';
 import * as T from './lib/trust.js';
 import * as F from './lib/folder.js';
@@ -23,7 +23,15 @@ let brain = { files: {}, company: '' };
 let view = 'brain';
 const dealReview = setupDealReview($('deals'), $('sheet'), () => brain, {
   openPage: openWiki,
-  selectDeal: mode => setView('deals', mode),
+  selectDeal(mode) {
+    const deal = dealReview.currentDeal();
+    open = deal ? dealPath(deal) : null;
+    graph.select(open);
+    sidebar();
+    setView('deals', mode);
+  },
+  showBrain: showOnGraph,
+  sourcePage: () => dealGraph.pages.get(open)?.note ? dealGraph.pages.get(open) : null,
 });
 let dealGraph = dealIndex([]);
 let open = null;
@@ -58,17 +66,14 @@ function setView(next, mode = 'push') {
   if (next === 'wiki' && open) route = encodeURI(open);
   if (next === 'brain' && open) route = 'brain?at=' + encodeURIComponent(open);
   const dealId = next === 'deals' && dealReview.currentDeal()?.id;
-  if (dealId) {
+  if (next === 'deals' && dealGraph.pages.get(open)?.note) route = encodeURI(open);
+  else if (dealId) {
     const params = new URLSearchParams({ id: dealId });
     if (dealReview.stageId()) params.set('stage', dealReview.stageId());
     route = 'deals?' + params;
   }
   if (location.hash !== '#' + route) {
-    const from = view === 'deals' && next === 'wiki' && dealReview.currentDeal();
-    const source = dealGraph.pages.get(open);
-    const state = from && source?.note && source.deal.id === from.id
-      ? { sourceDeal: from.id, stage: dealReview.stageId() } : null;
-    history[mode === 'replace' ? 'replaceState' : 'pushState'](state, '', '#' + route);
+    history[mode === 'replace' ? 'replaceState' : 'pushState'](null, '', '#' + route);
   }
   $('stage').dataset.view = next;
   $('library-menu').setAttribute('aria-expanded', 'false');
@@ -91,7 +96,7 @@ function sidebar() {
   const list = $('files'); list.replaceChildren();
   const query = $('search').value.trim().toLowerCase();
   const badge = (path) => { const s = B.trust(brain.files[path]); return el('i', { class: 'st ' + s, title: s === 'scanned' ? 'Scanned' : s === 'cleaned' ? 'Hidden text was removed' : 'Not scanned yet' }); };
-  const row = (path, label, meta, cls = '') => el('li', {}, el('button', { class: `file-row ${cls}${path === open ? ' is-open' : ''}`, type: 'button', onclick: () => openWiki(path) },
+  const row = (path, label, meta, cls = '') => el('li', {}, el('button', { class: `file-row ${cls}${path === open ? ' is-open' : ''}`, type: 'button', 'aria-current': path === open ? 'page' : 'false', onclick: () => openWiki(path) },
     el('b', {}, label, badge(path)), meta ? el('span', { text: meta }) : null));
   let visibleDeals = 0;
   for (const [path, page] of dealGraph.pages) {
@@ -99,19 +104,22 @@ function sidebar() {
     if (note) {
       if (query && [note.title, note.text, note.url].some(text => text?.toLowerCase().includes(query))) {
         visibleDeals++;
-        list.append(el('li', {}, el('button', { type: 'button', class: 'file-row col' + (path === open ? ' is-open' : ''), onclick: () => openWiki(path) },
+        list.append(el('li', {}, el('button', { type: 'button', class: 'file-row col' + (path === open ? ' is-open' : ''), 'aria-current': path === open ? 'page' : 'false', onclick: () => openWiki(path) },
           el('b', { text: note.title }), el('span', { text: deal.name + ' · ' + page.ref }))));
       }
       continue;
     }
     if (query && !(deal.name + ' ' + stageSummary(deal)).toLowerCase().includes(query)) continue;
     visibleDeals++;
-    list.append(el('li', {}, el('button', { type: 'button', class: 'file-row' + (path === open ? ' is-open' : ''), onclick: () => openWiki(path) },
+    list.append(el('li', {}, el('button', { type: 'button', class: 'file-row' + (path === open ? ' is-open' : ''), 'aria-current': path === open ? 'page' : 'false', onclick: () => openWiki(path) },
       el('b', { text: deal.name }), el('span', { text: currentStage(deal).name }))));
   }
   if (query) {
     const hits = paths().filter((p) => p.toLowerCase().includes(query) || brain.files[p].text.toLowerCase().includes(query)).slice(0, 40);
-    if (!hits.length && !visibleDeals) list.append(el('li', { class: 'muted', text: 'Nothing found.' }));
+    if (!hits.length && !visibleDeals) list.append(el('li', { class: 'muted' }, 'Nothing found. ',
+      el('button', { type: 'button', class: 'quiet', text: 'Clear search', onclick: () => {
+        $('search').value = ''; sidebar(); $('search').focus();
+      } })));
     for (const p of hits) {
       const text = brain.files[p].text; const at = text.toLowerCase().indexOf(query);
       const snip = at < 0 ? '' : text.slice(Math.max(0, at - 30), at + 60).replace(/\s+/g, ' ').replace(/\[\[|\]\]/g, '');
@@ -156,8 +164,11 @@ function draw({ highlight = open } = {}) {
 function openWiki(path, mode = 'push') {
   if (!Object.hasOwn(brain.files, path) && !dealGraph.pages.has(path)) return;
   open = path; editing = false; graph.select(path);
-  sidebar(); setView('wiki', mode); $('wiki').scrollTop = 0;
-  $('wiki').focus({ preventScroll: true });
+  const page = dealGraph.pages.get(path);
+  if (page) dealReview.pick(page.deal.id);
+  const target = page ? 'deals' : 'wiki';
+  sidebar(); setView(target, mode); $(target).scrollTop = 0;
+  $(target).focus({ preventScroll: true });
 }
 
 function trustBadge(file) {
@@ -170,16 +181,6 @@ function renderWiki() {
   const host = $('wiki'); const file = open && brain.files[open];
   $('tools-wiki').hidden = view !== 'wiki' || !file;
   $('edit').textContent = editing ? 'Cancel edit' : 'Edit';
-  const page = dealGraph.pages.get(open);
-  $('edit').hidden = Boolean(page);
-  if (page) {
-    $('tools-wiki').hidden = true;
-    const parent = history.state?.sourceDeal === page.deal.id
-      ? () => dealReview.openReview(page.deal.id, history.state.stage) : openWiki;
-    host.replaceChildren(page.note ? sourceWiki(page, parent, showOnGraph, dealReview)
-      : dealWiki(page, openWiki, dealReview.openReview, dealReview, showOnGraph));
-    return;
-  }
   if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Open a library item or a Brain node.' }))); return; }
   const inner = el('div', { class: 'wiki-in' });
   if (editing) {
@@ -248,7 +249,7 @@ function newNote(preset = {}) {
     const read = F.readHtml(html); pasted = pasted.concat(read.hidden).slice(0, 30);
     if (read.hidden.length) { e.preventDefault(); document.execCommand('insertText', false, read.text); hint.textContent = `${plural(read.hidden.length, 'hidden piece')} in the copied page left out. The scan will list them.`; }
   });
-  const close = sheet($('sheet'), { title: 'New note', intro: 'KOBO scans your note on save.', body: [
+  const close = sheet($('sheet'), { modal: true, title: 'New note', intro: 'KOBO scans your note on save.', body: [
     el('div', { class: 'field' }, el('label', { for: 'n-type', text: 'File under' }), type, picker.input),
     el('div', { class: 'field' }, el('label', { for: 'n-title', text: 'Title' }), title),
     el('div', { class: 'field' }, el('label', { for: 'n-text', text: 'Text' }), text), hint],
@@ -409,17 +410,13 @@ async function renderTrust() {
 
 // ---- wiring ----------------------------------------------------------
 for (const tab of document.querySelectorAll('.seg button')) tab.addEventListener('click', () => {
-  if (view === 'deals' && ['brain', 'wiki'].includes(tab.dataset.view)) {
-    const deal = dealReview.currentDeal();
-    if (deal) {
-      open = dealPath(deal);
-      graph.select(open);
-      sidebar();
-    }
-  }
   if (tab.dataset.view === 'deals') {
-    dealReview.pick();
-    $('deals').scrollTop = 0;
+    dealReview.openReview();
+    return;
+  }
+  if (tab.dataset.view === 'wiki' && dealGraph.pages.has(open)) {
+    open = brain.files['README.md'] ? 'README.md' : null;
+    sidebar();
   }
   setView(tab.dataset.view);
 });
@@ -514,28 +511,7 @@ $('new-note').addEventListener('click', () => {
 });
 $('export').addEventListener('click', () => download(B.exportZip(brain), 'kobo-brain.zip'));
 setupDrive($('drive'), $('drive-status'), $('sheet'));
-$('claude').addEventListener('click', () => {
-  const count = paths().length;
-  const status = el('p', { class: 'muted', role: 'status' });
-  const button = el('button', { type: 'button', class: 'btn primary', text: 'Download for Claude' });
-  button.disabled = !count;
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    status.textContent = 'Preparing your installer…';
-    try {
-      const file = await claudeInstaller(brain);
-      download(file, 'KOBO Brain.mcpb');
-      status.textContent = 'Open KOBO Brain.mcpb and click Install in Claude Desktop.';
-    } catch (error) {
-      status.textContent = error.message || 'The installer could not be prepared. Please try again.';
-    } finally { button.disabled = false; }
-  });
-  sheet($('sheet'), { title: 'Connect Claude Desktop',
-    intro: count ? `The installer includes a read-only copy of all ${plural(count, 'page')}. Anyone with the file can read it.`
-      : 'Save your first note in KOBO, then connect Claude.',
-    body: [button, status],
-    actions: [{ label: 'Close', run: close => close() }] });
-});
+setupClaude($('claude'), $('sheet'), () => brain);
 $('import').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) importFile(file); });
 $('folder-input').addEventListener('change', (e) => { const list = F.fromInput(e.target.files); const first = e.target.files[0]; const name = first && first.webkitRelativePath ? first.webkitRelativePath.split('/')[0] : 'Folder'; e.target.value = ''; if (list.length) folderScan(list, name); });
@@ -545,14 +521,31 @@ $('feedback').addEventListener('click', () => {
   window.open(`mailto:${FEEDBACK_TO}?subject=${encodeURIComponent('KOBO Brain ' + VERSION + ' feedback')}&body=${encodeURIComponent(body)}`);
 });
 
-async function loadDemo() { open = null; $('kickoff').hidden = true; await T.setLog(B.demoLog()); await commit(B.demo()); setView('brain'); }
+async function loadDemo() {
+  // Read at click time as another tab can save a passage while this page is open.
+  const current = await B.load();
+  const replace = async () => {
+    const sample = B.demo();
+    const saved = await B.changeBrain(next => {
+      if (JSON.stringify(next) !== JSON.stringify(current)) throw new Error('Your Brain changed. Open the example again to review.');
+      Object.assign(next, sample);
+    });
+    brain = saved.brain;
+    open = null; $('kickoff').hidden = true;
+    await T.setLog(B.demoLog());
+    draw(); setView('brain');
+  };
+  if (!Object.keys(current.files).length) { await replace().catch(err => fail(err.message)); return; }
+  sheet($('sheet'), { modal: true, title: 'Replace your Brain with the example?',
+    intro: 'This replaces your Brain notes, topics and scan log. Your deals stay saved.',
+    actions: [
+      { label: 'Cancel', run: close => close() },
+      { label: 'Export Brain notes', run: () => download(B.exportZip(current), 'kobo-brain.zip') },
+      { label: 'Replace with example', run: async close => { close(); await replace().catch(err => fail(err.message)); } },
+    ] });
+}
 $('see-demo').addEventListener('click', loadDemo);
-$('demo').addEventListener('click', () => {
-  // Loading the example replaces what is there. Ask twice when the brain holds the user's own files.
-  const button = $('demo'); const own = paths().length && !Object.values(brain.files).some((f) => /\[sample data, /.test(f.text));
-  if (own && button.dataset.armed !== '1') { button.dataset.armed = '1'; button.textContent = 'Click again: replaces your brain (export first)'; setTimeout(() => { button.dataset.armed = ''; button.textContent = 'Example company'; }, 5000); return; }
-  button.dataset.armed = ''; button.textContent = 'Example company'; loadDemo();
-});
+$('demo').addEventListener('click', loadDemo);
 $('start-deal').addEventListener('click', () => { dealReview.pick(); setView('deals'); });
 $('start-own').addEventListener('click', () => { $('welcome').hidden = true; $('kickoff').hidden = false; $('k-company').focus(); });
 $('kick-back').addEventListener('click', () => { $('kickoff').hidden = true; draw(); });
@@ -587,10 +580,13 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   if (changes['kobo.trustlog'] && view === 'trust') renderTrust();
   if (changes[DEALS_KEY]) {
     const previous = dealGraph.pages.get(open);
-    dealGraph = dealIndex(changes[DEALS_KEY].newValue || []);
+    const records = readDeals(changes[DEALS_KEY].newValue);
+    dealReview.setDeals(records);
+    dealGraph = dealIndex(records);
     if (previous && !dealGraph.pages.has(open)) {
       open = dealGraph.pages.has(previous.parent) ? previous.parent : null;
-      setView(view === 'wiki' && !open ? 'brain' : view, 'replace');
+      if (view === 'deals') dealReview.pick(dealGraph.pages.get(open)?.deal.id);
+      setView(view, 'replace');
     }
     if (view === 'deals' && new URLSearchParams(location.hash.split('?')[1]).has('id')) setView('deals', 'replace');
     draw();
@@ -606,7 +602,9 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
 });
 
 brain = await B.load();
-dealGraph = dealIndex(await loadDeals());
+const initialDeals = await loadDeals();
+dealReview.setDeals(initialDeals);
+dealGraph = dealIndex(initialDeals);
 setPaused(pref.get('kobo.paused', '0') === '1');
 function restoreRoute() {
   if (selectedDots) endTopicSelection();
@@ -621,13 +619,16 @@ function restoreRoute() {
   editing = false;
   open = next === 'brain' && validPage(params.get('at')) ? params.get('at') : null;
   if (next === 'brain' && B.isTopic(link) && validPage(link)) open = link;
-  if ((next || route) === 'deals') dealReview.pick(params.get('id'), params.get('stage'));
+  if ((next || route) === 'deals') {
+    dealReview.pick(params.get('id'), params.get('stage'));
+    const deal = dealReview.currentDeal();
+    open = deal ? dealPath(deal) : null;
+  }
   sidebar(); graph.select(open);
   const target = next || route;
   setView(['wiki', 'deals', 'trust'].includes(target) ? target : 'brain', 'replace');
   if (next === 'brain' && link && open === link) startTopicSelection(link);
 }
-await dealReview.refresh();
 draw();
 restoreRoute();
 window.addEventListener('hashchange', restoreRoute);

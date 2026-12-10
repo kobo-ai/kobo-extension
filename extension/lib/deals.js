@@ -26,8 +26,8 @@ export function stageSummary(deal) {
       const point = deal.points?.[stage.id]?.[field];
 
       if (!point) continue;
-      const index = deal.notes.findIndex(note => note.id === point.source);
-      rows.push(field + ': ' + point.value + (index >= 0 ? ' [S' + (index + 1) + ']' : ''));
+      const source = deal.notes.find(note => note.id === point.source);
+      rows.push(field + ': ' + point.value + (source ? ' [S' + source.number + ']' : ''));
     }
 
     if (rows.length) lines.push(stage.name + '\n' + rows.join('\n'));
@@ -61,8 +61,19 @@ export function saveStageFields(id, stage, edits) {
   });
 }
 
+// Preserve each legacy deal's visible S numbers before its first edit or removal.
+export function readDeals(records) {
+  if (!records) return [];
+  for (const deal of records) {
+    if (deal.nextSourceNumber != null) continue;
+    deal.notes.forEach((note, i) => { note.number = i + 1; });
+    deal.nextSourceNumber = deal.notes.length + 1;
+  }
+  return records;
+}
+
 export async function loadDeals() {
-  return (await chrome.storage.local.get(DEALS_KEY))[DEALS_KEY] || [];
+  return readDeals((await chrome.storage.local.get(DEALS_KEY))[DEALS_KEY]);
 }
 
 function change(edit) {
@@ -85,7 +96,7 @@ export async function createDeal(name) {
   const id = crypto.randomUUID();
   await change(deals => {
     if (deals.some(d => d.name.toLowerCase() === title.toLowerCase())) throw new Error('A deal with that name already exists.');
-    deals.push({ id, name: title, stage: stages[0].id, notes: [] });
+    deals.push({ id, name: title, stage: stages[0].id, notes: [], nextSourceNumber: 1 });
   });
 
   return id;
@@ -117,14 +128,15 @@ export function saveDealNote(id, input, keepWording = false) {
   };
 
   return change(deals => {
-    const notes = find(deals, id).notes;
+    const deal = find(deals, id);
+    const notes = deal.notes;
     const index = notes.findIndex(n => n.id === note.id);
 
     if (index >= 0 && input.captureId) return; // A retried web capture already exists.
 
-    if (index >= 0) notes[index] = note;
+    if (index >= 0) notes[index] = { ...note, number: notes[index].number };
     else if (input.id) throw new Error('This note has been removed. Reopen the deal.');
-    else notes.push(note);
+    else notes.push({ ...note, number: deal.nextSourceNumber++ });
   });
 }
 
@@ -146,7 +158,7 @@ export function removeNote(id, noteId) {
 }
 
 export function callQuestions(notes) {
-  const questions = notes.flatMap((note, i) => note.question ? [note.question + ' [S' + (i + 1) + ']'] : []);
+  const questions = notes.flatMap(note => note.question ? [note.question + ' [S' + note.number + ']'] : []);
 
   const topics = [
     [/\b(pilots?|customers?|users?|paying)\b/i, 'How many customers are paying, how many are in pilots, and as of what date?'],
@@ -156,12 +168,12 @@ export function callQuestions(notes) {
   ];
 
   for (const [pattern, question] of topics) {
-    const refs = notes.flatMap((n, i) => pattern.test(n.title + ' ' + n.text) ? ['[S' + (i + 1) + ']'] : []);
+    const refs = notes.flatMap(n => pattern.test(n.title + ' ' + n.text) ? ['[S' + n.number + ']'] : []);
 
     if (refs.length) questions.push(question + ' ' + refs.join(' '));
   }
 
-  if (!questions.length && notes.length) questions.push('What has changed since “' + notes[0].title + '”, and what evidence can we review? [S1]');
+  if (!questions.length && notes.length) questions.push('What has changed since “' + notes[0].title + '”, and what evidence can we review? [S' + notes[0].number + ']');
 
   return questions;
 }
@@ -170,8 +182,8 @@ export function callBrief(deal) {
   const stage = currentStage(deal);
   const missing = stage.fields.filter(name => !deal.points?.[stage.id]?.[name]);
 
-  const sources = deal.notes.map((n, i) => [
-    '[S' + (i + 1) + '] ' + n.title, 'Date: ' + n.date,
+  const sources = deal.notes.map(n => [
+    '[S' + n.number + '] ' + n.title, 'Date: ' + n.date,
     ...(n.pageTitle && n.pageTitle !== n.title ? ['Page: ' + n.pageTitle] : []),
     ...(n.url ? ['Source URL: ' + n.url] : []), n.text,
   ].join('\n'));

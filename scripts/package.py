@@ -52,6 +52,13 @@ template = extension / 'assets' / 'snapshot-template.mcpb'
 template.parent.mkdir(exist_ok=True)
 pack_connector(template, manifest, 'snapshot.py')
 
+manifest.update(name='kobo-workspace', display_name='KOBO Workspace',
+                description='Read your live KOBO Brain and shared deals.')
+manifest['user_config'] = {'folder': {'type': 'directory', 'title': 'KOBO folder', 'required': True,
+                                      'description': 'Select the custom folder you chose in KOBO.'}}
+manifest['server']['mcp_config']['env'] = {'KOBO_WORKSPACE_FOLDER': '${user_config.folder}'}
+pack_connector(extension / 'assets/workspace.mcpb', manifest, 'workspace.py')
+
 # OAuth client IDs and extension public keys are public identifiers. A local-only
 # build does not request Google identity, alarm, or Google API host permissions.
 chrome_manifest = json.loads((extension / 'manifest.json').read_text())

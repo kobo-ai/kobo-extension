@@ -1,5 +1,5 @@
 import { slug, sourceURL, links, trust, stats, topicPages, titleOf } from './brain.js';
-import { currentStage, stages } from './deals.js';
+import { stages } from './deals.js';
 import { el, summary } from './ui.js';
 
 export function dealPath(deal) {
@@ -21,9 +21,9 @@ export function dealIndex(deals) {
     pages.set(path, page);
     edges.push(['README.md', path]);
 
-    for (const [index, note] of deal.notes.entries()) {
+    for (const note of deal.notes) {
       const key = sourcePath(deal.id, note.id);
-      const ref = 'S' + (index + 1);
+      const ref = 'S' + note.number;
       const source = { path: key, parent: path, deal, note, ref, kind: 'source', label: ref + ' · ' + note.title };
       page.sources.push(source);
       pages.set(key, source);
@@ -51,15 +51,6 @@ export function graphSummary(brain, index) {
 
 const action = (label, run, cls = 'ghost') => el('button', { type: 'button', class: cls, text: label, onclick: run });
 
-export function dealTrail(deal, current, openWiki, showBrain, path = dealPath(deal)) {
-  const nav = el('nav', { class: 'deal-trail', 'aria-label': 'Breadcrumb' });
-  const separator = () => el('span', { 'aria-hidden': 'true', text: '/' });
-  nav.append(action('Brain', () => showBrain(path), 'trail-link'), separator());
-  if (current) nav.append(action(deal.name, () => openWiki(dealPath(deal)), 'trail-link'), separator());
-  nav.append(el('span', { 'aria-current': 'page', text: current || deal.name }));
-  return nav;
-}
-
 function sourceMeta(note) {
   const url = sourceURL(note.url);
 
@@ -69,10 +60,10 @@ function sourceMeta(note) {
 export function sourceList(deal, openWiki) {
   const list = el('ul', { class: 'evidence-list' });
 
-  for (const [i, note] of deal.notes.entries()) {
+  for (const note of deal.notes) {
     const url = sourceURL(note.url);
     list.append(el('li', { class: 'source-item' }, el('button', { type: 'button', class: 'evidence-row', onclick: () => openWiki(sourcePath(deal.id, note.id)) },
-      el('span', { class: 'source-id', text: 'S' + (i + 1) }),
+      el('span', { class: 'source-id', text: 'S' + note.number }),
       el('span', { class: 'evidence-title' }, el('strong', { text: note.title }), el('small', { text: sourceMeta(note) })),
       el('span', { 'aria-hidden': 'true', text: '›' })),
       url ? el('a', { class: 'source-original', href: url, target: '_blank', rel: 'noreferrer',
@@ -81,45 +72,7 @@ export function sourceList(deal, openWiki) {
   return list;
 }
 
-export function dealWiki(page, openWiki, review, { editFields, addSource }, showBrain) {
-  const { deal, sources } = page;
-  const current = currentStage(deal);
-  const fields = el('section', { class: 'wiki-section' }, el('header', { class: 'evidence-heading' },
-    el('h2', { text: 'Stage data' }), action('Edit fields', () => editFields(deal))));
-
-  for (const stage of [current, ...stages.filter(s => s !== current)]) {
-    const points = deal.points?.[stage.id] || {};
-
-    if (stage !== current && !Object.keys(points).length) continue;
-    const rows = el('dl', { class: 'fact-table' });
-
-    if (stage !== current) fields.append(el('h3', { text: stage.name }));
-
-    for (const name of stage.fields) {
-      const point = points[name];
-
-      if (!point && stage !== current) continue;
-      const source = point?.source && sources.find(item => item.note.id === point.source);
-      const value = el('dd', { class: point ? '' : 'muted' }, point?.value || '—');
-
-      if (source) value.append(' ', action(source.ref, () => openWiki(source.path), 'cite'));
-      rows.append(el('div', {}, el('dt', { text: name }), value));
-    }
-
-    fields.append(rows);
-  }
-
-  return el('article', { class: 'wiki-in deal-dossier' },
-    dealTrail(deal, null, openWiki, showBrain),
-    el('header', { class: 'dossier-head' }, el('div', {},
-      el('h1', { text: deal.name }), el('p', { class: 'stage-status' }, 'Current stage ', el('strong', { text: current.name }))),
-      action('Open deal review', () => review(deal.id), 'btn primary')),
-    el('section', { class: 'wiki-section' }, el('header', { class: 'evidence-heading' },
-      el('h2', {}, 'Sources ', el('span', { class: 'count', text: String(sources.length) })), action('Add source', () => addSource(deal))),
-      sources.length ? sourceList(deal, openWiki) : el('p', { class: 'muted', text: 'No sources yet.' })), fields);
-}
-
-export function sourceWiki(page, openWiki, showBrain, { editSource, removeSource }) {
+export function sourceWiki(page, openReview, showBrain, { editSource, removeSource }) {
   const { deal, note } = page;
   const url = sourceURL(note.url);
   const citations = [];
@@ -133,7 +86,10 @@ export function sourceWiki(page, openWiki, showBrain, { editSource, removeSource
   }
 
   return el('article', { class: 'wiki-in deal-dossier' },
-    dealTrail(deal, page.ref, openWiki, showBrain, page.path),
+    el('nav', { class: 'deal-trail', 'aria-label': 'Breadcrumb' },
+      action('Deals', () => openReview(), 'trail-link'), el('span', { 'aria-hidden': 'true', text: '/' }),
+      action(deal.name, () => openReview(deal.id), 'trail-link'), el('span', { 'aria-hidden': 'true', text: '/' }),
+      el('span', { 'aria-current': 'page', text: page.ref }), action('Show in Brain', () => showBrain(page.path), 'trail-link graph-link')),
     el('header', { class: 'dossier-head' }, el('div', {},
       el('h1', { text: note.title }), el('p', { class: 'muted', text: sourceMeta(note) })), action('Edit source', () => editSource(deal, note))),
     el('section', { class: 'wiki-section' }, el('h2', { text: 'Saved evidence' }),

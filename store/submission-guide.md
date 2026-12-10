@@ -22,7 +22,7 @@ Copy the **public client ID**. In the repository root, build the release (replac
 KOBO_GOOGLE_CLIENT_ID='YOUR_STORE_CLIENT_ID' npm run package:store-release
 ```
 
-Upload `dist/kobo-store-release.zip` under **Package** on the **same draft item**. This build uses version 0.6.0, includes the optional Drive permissions and leaves signing to the Store. For a local test that exercises the same identity, obtain the Store public key from the Package tab and build an unpacked test copy using the steps in the [README](../README.md#package-a-drive-enabled-chrome-build). Confirm the ID in chrome://extensions matches the Store ID.
+Upload `dist/kobo-store-release.zip` under **Package** on the **same draft item**. This build uses version 0.7.1, includes the optional Drive permissions and leaves signing to the Store. For a local test that exercises the same identity, obtain the Store public key from the Package tab and build an unpacked test copy using the steps in the [README](../README.md#package-a-drive-enabled-chrome-build). Confirm the ID in chrome://extensions matches the Store ID.
 
 ## 4. Publish the privacy page and complete the listing
 
