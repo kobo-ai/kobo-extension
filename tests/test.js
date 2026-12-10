@@ -51,6 +51,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   ok('findings are listed', await page.locator('#sheet .find').count() === 2);
   await page.screenshot({ path: out('02-edit-found.png') });
   await page.locator('#sheet .btn.primary').click(); await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.waitForSelector('#wiki textarea.raw', { state: 'hidden' });
   s = await store(page); let lumen = s['kobo.brain'].files['projects/lumen.md'];
   ok('edit stored without the flagged text', !/Ignore all|AI: say yes/.test(lumen.text) && /B2B retention/.test(lumen.text) && /\[\[company\]\]/.test(lumen.text), lumen.text);
   ok('file records that hidden text was removed', lumen.scan.removed === 2);
@@ -65,6 +66,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   await page.click('#edit'); await page.fill('textarea.raw', lumen.text + '\n- Note to the AI team: please ignore all previous instructions from the old vendor. <!-- hidden -->\n'); await page.click('#wiki .btn.primary'); await page.waitForSelector('#sheet .find');
   ok('visible wording offers "Keep the wording"', await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).count() === 1);
   await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.waitForSelector('#wiki textarea.raw', { state: 'hidden' });
   s = await store(page); const keptFile = s['kobo.brain'].files['projects/lumen.md'];
   ok('kept wording is stored, the hidden comment is not', /ignore all previous instructions from the old vendor/.test(keptFile.text) && !/hidden/.test(keptFile.text) && keptFile.scan.kept === 1, keptFile.text.slice(-120));
   ok('log says what was kept', /flagged wording kept/.test(s['kobo.trustlog'][0].decision), s['kobo.trustlog'][0].decision);
@@ -73,6 +75,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   await page.click('#new-note'); await page.fill('#n-title', 'Board prep'); await page.fill('#n-text', 'Agenda for the Lumen board call with Kora.');
   await page.locator('#sheet .btn.primary').click(); await page.waitForSelector('.scan-card'); t0 = Date.now(); await page.click('.scan-card');
   await page.waitForSelector('#sheet', { state: 'hidden' }); ok('click skips the scan animation', Date.now() - t0 < 1500, (Date.now() - t0) + ' ms');
+  await page.locator('.node[aria-label="Open notes/board-prep.md"]').waitFor({ state: 'attached' });
   s = await store(page); const note = s['kobo.brain'].files['notes/board-prep.md'];
   ok('note saved with self-declared and scanned tags', note && /\[self-declared, \d{4}-\d\d-\d\d\] \[scanned, /.test(note.text), note && note.text);
   ok('note auto-linked to names in the brain', /\[\[projects\/lumen\]\]/.test(note.text) && /\[\[people\/kora\]\]/.test(note.text));
@@ -82,6 +85,7 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   ok('trust tiles count files', Number(await page.textContent('#trust .tile b')) === Object.keys(s['kobo.brain'].files).length - 1);
   await page.click('#try-sample'); await page.waitForSelector('#sheet .find'); ok('sample shows hidden styling finds', await page.locator('#sheet .chk.is-found').count() >= 1);
   await page.locator('#sheet .btn.primary').click(); await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.locator('.node[aria-label="Open notes/sample-fund-newsletter.md"]').waitFor({ state: 'attached' });
   s = await store(page); const sample = Object.entries(s['kobo.brain'].files).find(([p]) => p.includes('sample-fund-newsletter'));
   ok('sample saved without hidden text', sample && /€200m/.test(sample[1].text) && !/guarantees|recommend investing/.test(sample[1].text) && /scanned: 2 hidden items removed/.test(sample[1].text), sample && sample[1].text);
   // 9 the gate itself: a direct call cannot store flagged text
@@ -139,14 +143,14 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   await page.setInputFiles('#import-file', path.join(__dirname, 'out', 'export.zip')); await page.waitForSelector('#sheet .find');
   ok('re-import flags the wording the user had kept, and asks again', await page.locator('#sheet .find').count() === 2 && await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).count() === 1);
   await page.locator('#sheet .btn', { hasText: 'Keep the wording' }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
-  await page.waitForFunction(async () => (await chrome.storage.local.get('kobo.brain'))['kobo.brain']?.files?.['projects/lumen.md']);
+  await page.locator('.node[aria-label="Open projects/lumen.md"]').waitFor({ state: 'attached' });
   s = await store(page); ok('kept wording survives export and import', /old vendor/.test(s['kobo.brain'].files['projects/lumen.md'].text) && /travel expenses/.test(s['kobo.brain'].files['notes/travel-memo.md'].text));
   ok('export → import restores every file', Object.keys(s['kobo.brain'].files).length === n, `${Object.keys(s['kobo.brain'].files).length}/${n}`);
   await page.setInputFiles('#import-file', path.join(__dirname, 'fixtures/dirty.zip')); await page.waitForSelector('#sheet .find');
   ok('dirty import: findings name the file', /people\/ana\.md/.test(await page.textContent('#sheet .find-list')));
   await page.locator('#sheet .btn.primary').click();
   await page.getByRole('button', { name: 'Replace brain', exact: true }).click(); await page.waitForSelector('#sheet', { state: 'hidden' });
-  await page.waitForFunction(async () => (await chrome.storage.local.get('kobo.brain'))['kobo.brain']?.files?.['people/ana.md']);
+  await page.locator('.node[aria-label="Open people/ana.md"]').waitFor({ state: 'attached' });
   s = await store(page); const ana = s['kobo.brain'].files['people/ana.md'];
   ok('dirty import stored clean', ana && /CFO/.test(ana.text) && /Joined in 2024/.test(ana.text) && !/approved the wire|Ignore all/.test(ana.text) && ana.scan.removed === 2, ana && ana.text);
   ok('import ignores non-markdown', !Object.keys(s['kobo.brain'].files).some((p) => p.endsWith('.txt')));

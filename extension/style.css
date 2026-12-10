@@ -273,7 +273,12 @@ dialog.sheet::backdrop { background: rgb(25 60 41 / 24%); }
 #topic-status { margin-right: auto; }
 #topic-error:empty { display: none; }
 .stage:has(#topic-bar:not([hidden])) #graph { top: calc(var(--toolbar-height) + 1.5rem); }
-.node[data-kind=topic] .dot { r: 9px; fill: var(--panel); stroke: var(--g7); stroke-width: 3px; }
+.node[data-kind=topic] .dot { r: 9px; fill: var(--g7); stroke: var(--mint); stroke-width: 3px; }
+.node[data-kind=topic] .label { font-weight: 700; fill: var(--ink); }
+.node:where([data-member]) .dot { r: 5.5px; }
 .node[aria-disabled=true] { opacity: .5; }
 .node[aria-pressed=true]:not([aria-disabled=true]) .dot { r: 10px; stroke: var(--ink); stroke-width: 3px; }
 .node[aria-pressed=true] .label { font-weight: 700; opacity: 1; }
+
+.graph .topic-crosslinks { stroke: #b3c1b2; opacity: .25; pointer-events: none; }
+.node[data-member] .label { pointer-events: visiblePainted; }

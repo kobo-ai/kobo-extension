@@ -1,5 +1,6 @@
 // Living graph of the brain: files are dots, wikilinks are lines, the KOBO brain is the hub.
 import { svg, mark } from './mark.js';
+import { topicGroups, topicLayout } from './topic-layout.js';
 import { display } from './brain.js';
 
 const GREEN = '#00764a', GREY = '#6b7a6c';
@@ -8,6 +9,10 @@ export class Graph {
   /** @param host element to draw into. options: { labels, onOpen(path) } */
   constructor(host, { labels = true, onOpen = () => {} } = {}) {
     this.host = host; this.labels = labels; this.onOpen = onOpen;
+    this.groups = [];
+    this.members = new Set();
+    this.topicBounds = [];
+    this.measure = document.createElement('canvas').getContext('2d');
     this.nodes = new Map(); this.edges = []; this.drag = null; this.running = false; this.tick = 0;
     this.still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.root = svg('svg', { class: 'graph', role: 'group', 'aria-label': 'Brain graph of pages, deals and sources' }, host);
@@ -15,7 +20,17 @@ export class Graph {
     this.spokes = svg('path', { class: 'spoke', fill: 'none' }, this.gLinks);
     this.links = svg('path', { class: 'link', fill: 'none' }, this.gLinks);
     this.selectedLinks = svg('path', { class: 'selected-links', fill: 'none' }, this.gLinks);
+    this.crossLinks = svg('path', { class: 'topic-crosslinks', fill: 'none' }, this.gLinks);
     this.gNodes = svg('g', { class: 'g-nodes' }, this.root);
+    const inspect = (event, leaving) => {
+      const element = leaving ? event.relatedTarget : event.target;
+      const member = element?.closest?.('.node')?.dataset.member;
+      const key = event.type.startsWith('focus') ? 'focusedMember' : 'hoveredMember';
+      if (this[key] !== member) { this[key] = member; this.start(); }
+    };
+    for (const type of ['pointerover', 'pointerout', 'focusin', 'focusout']) {
+      this.gNodes.addEventListener(type, event => inspect(event, type.endsWith('out')));
+    }
     this.hub = svg('g', { class: 'hub' }, this.root);
     svg('circle', { r: 56, class: 'hub-halo' }, this.hub);
     svg('circle', { r: 46, class: 'hub-disc' }, this.hub);
@@ -41,11 +56,12 @@ export class Graph {
     this.root.setAttribute('viewBox', `0 0 ${this.w} ${this.h}`);
     this.scale = Math.min(1.25, Math.max(0.55, Math.min(this.w / 760, this.h / 560)));
     this.hub.setAttribute('transform', `translate(${this.w / 2} ${this.h / 2}) scale(${this.scale})`);
+    this.layoutTopics();
     this.start();
   }
 
   /** Replace the data. Paths that were not there before grow in. */
-  set(paths, edges, { highlight = null, pages, topics = [] } = {}) {
+  set(paths, edges, { highlight = null, pages, topics = [], noteTitle = display } = {}) {
     const keep = new Set(paths.filter((p) => p !== 'README.md'));
     for (const [path, node] of this.nodes) if (!keep.has(path)) { node.el.remove(); this.nodes.delete(path); }
     const fresh = this.nodes.size > 0;
@@ -61,7 +77,7 @@ export class Graph {
       svg('circle', { class: 'dot', r: path.includes('/') ? 7 : 6, fill: path.includes('/') ? GREEN : GREY }, el);
       const label = svg('text', { class: 'label', y: 22, 'text-anchor': 'middle' }, el); label.textContent = display(path);
       const tip = svg('title', {}, el); tip.textContent = path;
-      const node = { path, el, x: this.w / 2 + Math.cos(angle) * radius, y: this.h / 2 + Math.sin(angle) * radius, vx: 0, vy: 0, phase: Math.random() * 6.28 };
+      const node = { path, el, label, tip, x: this.w / 2 + Math.cos(angle) * radius, y: this.h / 2 + Math.sin(angle) * radius, vx: 0, vy: 0, phase: Math.random() * 6.28 };
       const parent = this.nodes.get(pages?.get(path)?.parent);
       if (parent) {
         node.x = parent.x + Math.cos(angle) * 55 * this.scale;
@@ -94,8 +110,48 @@ export class Graph {
     }
     this.root.classList.toggle('with-labels', this.labels);
     this.edges = edges.filter(([a, b]) => (this.nodes.has(a) || a === 'README.md') && (this.nodes.has(b) || b === 'README.md'));
+    this.groups = topicGroups(topics, this.edges, pages);
+    this.members = new Set(this.groups.flatMap(group => group.notes));
+    this.noteTitle = noteTitle;
+    this.layoutTopics();
     this.select(highlight);
     this.heat = 1; this.start();
+  }
+
+  layoutTopics() {
+    const { slots, bounds } = topicLayout(this.groups, this.w, this.h);
+    const hadTopics = this.topicBounds.length > 0;
+    this.topicBounds = bounds;
+    if (!hadTopics && !bounds.length) return;
+    this.measure.font = '600 12px Inter, sans-serif';
+    for (const node of this.nodes.values()) {
+      const slot = slots.get(node.path);
+      const wasMember = Boolean(node.slot?.outward);
+      node.slot = slot;
+      if (slot) {
+        node.x = slot.x; node.y = slot.y; node.vx = 0; node.vy = 0;
+      }
+      if (!slot?.outward) {
+        node.labelHalfWidth = this.measure.measureText(wasMember ? display(node.path) : node.label.textContent).width / 2;
+        if (!wasMember) continue;
+        delete node.el.dataset.member;
+        node.el.removeAttribute('aria-description');
+      } else {
+        node.el.dataset.member = node.path;
+      }
+      const name = slot?.outward ? this.noteTitle(node.path) : display(node.path);
+      node.tip.textContent = slot?.outward ? name : node.path;
+      if (slot?.outward) node.el.setAttribute('aria-description', name);
+      node.label.setAttribute('x', slot?.outward ? slot.outward * 12 : 0);
+      node.label.setAttribute('y', slot?.outward ? 4 : 22);
+      node.label.setAttribute('text-anchor', slot?.outward === -1 ? 'end' : slot?.outward ? 'start' : 'middle');
+      let caption = name;
+      if (slot?.outward && this.measure.measureText(name).width > slot.labelWidth) {
+        while (caption && this.measure.measureText(caption + '…').width > slot.labelWidth) caption = caption.slice(0, -1);
+        caption = caption ? caption.trimEnd() + '…' : '';
+      }
+      node.label.textContent = caption;
+    }
   }
 
   /** Stop or resume all motion (drift and blinking). Dots can still be dragged. */
@@ -106,7 +162,7 @@ export class Graph {
   status(of) { for (const [p, node] of this.nodes) { const s = of(p); node.el.classList.toggle('had-hidden', s === 'cleaned'); node.el.classList.toggle('is-unscanned', s === 'unscanned'); } }
 
   select(path) {
-    this.highlightedPage = this.nodes.get(path)?.el.dataset.kind ? path : null;
+    this.highlightedPage = this.nodes.get(path)?.el.dataset.kind || this.members.has(path) ? path : null;
     const neighbors = new Set();
     if (this.highlightedPage) {
       for (const [a, b] of this.edges) {
@@ -154,6 +210,7 @@ export class Graph {
   step() {
     const nodes = [...this.nodes.values()]; const cx = this.w / 2, cy = this.h / 2, s = this.scale;
     this.tick += 1; this.heat = Math.max(this.still || this.paused ? 0 : 0.06, (this.heat || 0) * 0.985);
+    const spaceLabels = this.groups.length && this.labels && nodes.length <= 60;
     for (const n of nodes) {
       if (this.drag && this.drag.node === n) continue;
       let fx = 0, fy = 0;
@@ -167,6 +224,20 @@ export class Graph {
         const ex = n.x - m.x, ey = n.y - m.y, e2 = ex * ex + ey * ey + 40;
         const push = (5200 * s * s) / e2; const len = Math.sqrt(e2);
         fx += (ex / len) * push * 0.05; fy += (ey / len) * push * 0.05;
+        if (spaceLabels && !n.slot && !m.slot && Math.abs(ex) < n.labelHalfWidth + m.labelHalfWidth + 4 && Math.abs(ey) < 21) {
+          const direction = Math.sign(ey) || (n.path < m.path ? -1 : 1);
+          fy += direction * (21 - Math.abs(ey)) * .18;
+        }
+      }
+      // Leave space for the topic's labels as the rest of the graph settles.
+      if (!n.slot) for (const box of this.topicBounds) {
+        const left = box.left - n.labelHalfWidth, right = box.right + n.labelHalfWidth;
+        const top = box.top - 24, bottom = box.bottom + 12;
+        if (n.x <= left || n.x >= right || n.y <= top || n.y >= bottom) continue;
+        const dx = n.x - left < right - n.x ? left - n.x : right - n.x;
+        const dy = n.y - top < bottom - n.y ? top - n.y : bottom - n.y;
+        if (Math.abs(dx) < Math.abs(dy) && n.x + dx > 20 && n.x + dx < this.w - 20) fx += dx * .09;
+        else fy += dy * .09;
       }
       n.fx = fx; n.fy = fy;
     }
@@ -178,7 +249,11 @@ export class Graph {
     }
     for (const n of nodes) {
       if (!this.picking && !(this.drag && this.drag.node === n)) {
-        const drift = this.still || this.paused ? 0 : 0.016;
+        if (n.slot) {
+          n.fx = (n.slot.x - n.x) * .10;
+          n.fy = (n.slot.y - n.y) * .10;
+        }
+        const drift = n.slot || this.still || this.paused ? 0 : 0.016;
         n.vx = (n.vx + n.fx) * 0.86 + Math.cos(this.tick * 0.006 + n.phase) * drift;
         n.vy = (n.vy + n.fy) * 0.86 + Math.sin(this.tick * 0.007 + n.phase * 1.7) * drift;
         n.x += n.vx; n.y += n.vy;
@@ -186,16 +261,23 @@ export class Graph {
       n.x = Math.min(this.w - 24, Math.max(24, n.x)); n.y = Math.min(this.h - 30, Math.max(20, n.y));
       n.el.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`);
     }
-    const spokes = [], links = [], selected = [];
+    const spokes = [], links = [], selected = [], cross = [];
+    const inspected = this.focusedMember || this.hoveredMember || this.highlightedPage;
     for (const [a, b] of this.edges) {
       const p = this.point(a), q = this.point(b);
-      const group = a === 'README.md' || b === 'README.md' ? spokes : links;
+      const index = a === 'README.md' || b === 'README.md';
+      const hasMember = this.members.has(a) || this.members.has(b);
+      // The topic already connects its members to the hub.
+      if (index && hasMember) continue;
+      const membership = p.el?.dataset.kind === 'topic' || q.el?.dataset.kind === 'topic';
+      const group = index ? spokes : hasMember && !membership ? cross : links;
       const segment = `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
       group.push(segment);
-      if (a === this.highlightedPage || b === this.highlightedPage) selected.push(segment);
+      if (a === inspected || b === inspected) selected.push(segment);
     }
     this.selectedLinks.setAttribute('d', selected.join(''));
     this.spokes.setAttribute('d', spokes.join(''));
+    this.crossLinks.setAttribute('d', cross.join(''));
     this.links.setAttribute('d', links.join(''));
     if (this.picking || ((this.still || this.paused) && this.heat <= 0.02 && !this.drag)) { this.running = false; return; }
     if (document.hidden) { this.running = false; document.addEventListener('visibilitychange', () => this.start(), { once: true }); return; }

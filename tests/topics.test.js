@@ -19,7 +19,7 @@ async function run() {
     const originals = await panel.evaluate(async () => {
       const B = await import('./lib/brain.js');
       const brain = await B.load();
-      for (const title of ['Tibbir research', 'Tibbir product']) B.capture(brain, { title, type: 'note', text: 'Founder notes.' });
+      for (const title of ['Tibbir research', 'Tibbir product']) B.capture(brain, { title, type: 'note', text: 'Founder notes.', links: ['notes/tibbir-research.md'] });
       await B.save(brain);
       return brain.files;
     });
@@ -57,6 +57,21 @@ async function run() {
     await graph.reload();
     await graph.locator('.node.is-selected[data-kind=topic]').waitFor();
     assert.equal(await graph.locator('.node.is-related').count(), 3);
+    // Topic members have separate rows and the original note-to-note link remains inspectable.
+    for (const width of [1280, 375]) {
+      await graph.setViewportSize({ width, height: 820 });
+      await graph.waitForFunction(() => {
+        const g = document.querySelector('#graph');
+        const rect = g.getBoundingClientRect();
+        const labels = [...g.querySelectorAll('.node[data-member] .label')].map(e => e.getBoundingClientRect());
+        return labels.length === 3 && labels.every((b, i) => b.width > 0 && b.left >= rect.left && b.right <= rect.right &&
+          labels.every((c, j) => i === j || b.bottom <= c.top || b.top >= c.bottom));
+      });
+    }
+    const graphView = graph.locator('#graph');
+    assert.equal((await graphView.locator('.topic-crosslinks').getAttribute('d')).split('M').length - 1, 1);
+    await graphView.locator('[data-member="notes/tibbir-product.md"]').focus();
+    await graph.waitForFunction(() => document.querySelector('#graph .selected-links').getAttribute('d').split('M').length - 1 === 2);
     const files = await stored();
     assert.deepEqual(files['notes/tibbir-research.md'], originals['notes/tibbir-research.md']);
     assert.deepEqual(files['notes/tibbir-product.md'], originals['notes/tibbir-product.md']);
