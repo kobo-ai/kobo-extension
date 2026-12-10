@@ -56,7 +56,7 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal 
   function noteForm(deal, note) {
     const title = el('input', { type: 'text', required: '', maxlength: 200, placeholder: 'e.g. Founder call or pitch deck, slide 8' });
     const date = el('input', { type: 'date', required: '' });
-    const url = el('input', { type: 'url', placeholder: 'https://…' });
+    const url = el('input', { type: 'text', inputmode: 'url', autocapitalize: 'none', spellcheck: 'false', placeholder: 'example.com' });
     const body = el('textarea', { required: '', rows: 5 });
     const question = el('input', { type: 'text', maxlength: 500 });
     title.value = note?.title || ''; date.value = note?.date || today();

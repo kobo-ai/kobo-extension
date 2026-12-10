@@ -55,8 +55,14 @@ async function run() {
     await btn('Add source').click();
     await page.getByLabel('Source name').fill('Call with founder');
     await page.getByLabel('Note or excerpt').fill('We have 18 paying customers.');
+    const website = page.getByLabel('Source URL (optional)');
+    await website.fill('ftp://example.com');
+    await btn('Save to deal').click();
+    await dialog.getByText('Enter a website address, such as example.com.').waitFor();
+    await website.fill('kobonow.com');
     await btn('Save to deal').click();
     await page.locator('#wiki').getByRole('button', { name: /S1 Call with founder/ }).waitFor();
+    assert.equal(await page.getByRole('link', { name: 'Open original source for Call with founder' }).getAttribute('href'), 'https://kobonow.com/');
     await btn('Edit fields').click();
     await page.getByLabel('Product', { exact: true }).fill('Founder research');
     await btn('Save fields').click();
@@ -208,9 +214,11 @@ async function run() {
     await btn('Close').click();
     await page.getByRole('button', { name: /S1 Private Beta interview/ }).click();
     await btn('Edit source').click();
+    await website.fill('www.kobonow.com/brief?stage=seed#team');
     await page.getByLabel('Note or excerpt').fill('Revised figure after the call.');
     await btn('Save to deal').click();
     await page.getByText('Revised figure after the call.', { exact: true }).waitFor();
+    assert.equal(await page.getByRole('link', { name: /Open original source/ }).getAttribute('href'), 'https://www.kobonow.com/brief?stage=seed#team');
     await btn('Remove source').click(); await btn('Remove').click();
     await btn('Open deal review').click();
     await page.getByText('Sources (0)', { exact: true }).waitFor();

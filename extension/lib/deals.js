@@ -102,11 +102,13 @@ function find(deals, id) {
 export function saveDealNote(id, input, keepWording = false) {
   const title = clean(input.title, keepWording);
   const text = clean(input.text, keepWording);
-  const url = sourceURL(input.url);
+  const address = (input.url || '').trim();
+  const bareDomain = /^(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]+(?::\d+)?(?:[/?#]|$)/u.test(address);
+  const url = sourceURL(bareDomain ? 'https://' + address : address);
 
   if (!title || !text) throw new Error('Add a source name and a note with visible text.');
 
-  if (input.url && !url) throw new Error('Use an http or https source URL.');
+  if (address && !url) throw new Error('Enter a website address, such as example.com.');
 
   const note = {
     id: input.id || input.captureId || crypto.randomUUID(), title, text, url,
