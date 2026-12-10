@@ -12,6 +12,8 @@ KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Ope
 
 Select text on a web page, right-click, and choose **Save to KOBO brain**. Review the findings and save. Web captures include a clickable HTTP or HTTPS source address with the page path, query, and fragment. This address also travels with the Markdown export. Consider the contents of source links before sharing your notes.
 
+To group passages by subject, enter or pick a **Topic** when saving to the company brain. After saving, choose **Link more dots**, select existing note dots, and click **Link dots**. You can also start from **Brain → Link to topic**. Topics are Markdown pages under `topics/` and travel with a brain export.
+
 Use **File under → New folder…** to create a category such as Customers. That folder becomes available for later captures and typed notes. Brains with an existing investors folder continue to show Investor.
 
 Chrome keeps the brain and its scan history in the extension’s local storage for this profile. Capturing a selection uses a temporary active-tab grant. The Chrome extension has no backend or account. A pending selection is staged locally during review. Cancelling or discarding it removes that selection without adding an entry to the scan history. Completed scans can include excerpts in their local history.

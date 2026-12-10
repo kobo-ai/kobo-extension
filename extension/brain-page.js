@@ -29,7 +29,15 @@ let dealGraph = dealIndex([]);
 let open = null;
 let editing = false;
 let entries = [];
-const graph = new Graph($('graph'), { labels: true, onOpen: (path) => openWiki(path) });
+let selectedDots = null;
+let connectedDots = new Set();
+const graph = new Graph($('graph'), { labels: true, onOpen(path) {
+  if (!selectedDots) return openWiki(path);
+  if (!Object.hasOwn(brain.files, path) || path === 'README.md' || B.isTopic(path) || connectedDots.has(path)) return;
+  if (selectedDots.has(path)) selectedDots.delete(path);
+  else selectedDots.add(path);
+  paintTopicSelection();
+} });
 const toolbar = document.querySelector('.stage-top');
 new ResizeObserver(() => {
   $('stage').style.setProperty('--toolbar-height', toolbar.offsetHeight + 'px');
@@ -45,6 +53,7 @@ function blink() { graph.blink(); brand.classList.remove('blink-now'); void bran
 
 // ---- drawing ---------------------------------------------------------
 function setView(next, mode = 'push') {
+  if (next !== 'brain' && selectedDots) endTopicSelection();
   let route = next;
   if (next === 'wiki' && open) route = encodeURI(open);
   if (next === 'brain' && open) route = 'brain?at=' + encodeURIComponent(open);
@@ -124,6 +133,8 @@ function draw({ highlight = open } = {}) {
   $('deal-legend').hidden = !dealGraph.deals;
   graph.labels = paths().length + dealGraph.pages.size <= 60;
   drawBrainGraph(graph, brain, dealGraph, highlight);
+  $('link-topic').disabled = !paths().some(p => p !== 'README.md' && !B.isTopic(p));
+  if (selectedDots) paintTopicSelection();
   $('stats').textContent = graphSummary(brain, dealGraph);
   $('company').textContent = brain.company ? `${brain.company} · company brain` : 'Your company brain';
   sidebar();
@@ -422,6 +433,65 @@ $('library-menu').onclick = () => {
 };
 $('search').addEventListener('input', sidebar);
 $('edit').addEventListener('click', () => { editing = !editing; renderWiki(); });
+function paintTopicSelection() {
+  const name = $('graph-topic').value.trim().toLowerCase();
+  const topics = B.topicPages(brain);
+  const target = topics.find(topic => topic.name.toLowerCase() === name)?.path;
+  connectedDots = new Set();
+  for (const [a, b] of graph.edges) {
+    if (a === target) connectedDots.add(b);
+    if (b === target) connectedDots.add(a);
+  }
+  for (const path of selectedDots) {
+    if (connectedDots.has(path) || !brain.files[path]) selectedDots.delete(path);
+  }
+  $('graph-topics').replaceChildren(...topics.map(topic => el('option', { value: topic.name })));
+  graph.topicSelection(selectedDots, connectedDots);
+  $('topic-status').textContent = selectedDots.size ? selectedDots.size + ' selected' : 'Select note dots.';
+  $('save-links').disabled = !name || !selectedDots.size;
+}
+
+function startTopicSelection(path) {
+  selectedDots = new Set();
+  $('graph-topic').value = B.isTopic(path) && brain.files[path] ? B.titleOf(brain, path) : '';
+  $('topic-error').textContent = '';
+  $('link-topic').setAttribute('aria-expanded', 'true');
+  $('topic-bar').hidden = false;
+  paintTopicSelection();
+  $('graph-topic').focus();
+}
+
+function endTopicSelection() {
+  selectedDots = null;
+  graph.topicSelection(null);
+  $('topic-bar').hidden = true;
+  $('link-topic').setAttribute('aria-expanded', 'false');
+}
+
+function cancelTopicSelection() { endTopicSelection(); $('link-topic').focus(); }
+$('link-topic').onclick = () => selectedDots ? cancelTopicSelection() : startTopicSelection(open);
+$('cancel-links').onclick = cancelTopicSelection;
+$('graph-topic').oninput = paintTopicSelection;
+document.addEventListener('keydown', event => {
+  if (selectedDots && event.key === 'Escape') cancelTopicSelection();
+});
+$('topic-bar').onsubmit = async event => {
+  event.preventDefault();
+  if ($('save-links').disabled) return;
+  $('save-links').disabled = true;
+  const name = $('graph-topic').value;
+  const members = [...selectedDots];
+  try {
+    const saved = await B.changeBrain(next => B.linkTopic(next, name, members));
+    brain = saved.brain;
+    endTopicSelection();
+    draw({ highlight: saved.result });
+    showOnGraph(saved.result);
+  } catch (error) {
+    $('topic-error').textContent = error.message === 'brain_full' ? 'Brain full. Export before adding a topic.' : error.message;
+    if (selectedDots) paintTopicSelection();
+  }
+};
 function showOnGraph(path) {
   open = path; editing = false;
   setView('brain');
@@ -532,6 +602,7 @@ brain = await B.load();
 dealGraph = dealIndex(await loadDeals());
 setPaused(pref.get('kobo.paused', '0') === '1');
 function restoreRoute() {
+  if (selectedDots) endTopicSelection();
   let route;
   try { route = decodeURI(location.hash.slice(1)); } catch { route = 'brain'; }
   if (!route) route = pref.get('kobo.view', 'brain');
@@ -539,12 +610,15 @@ function restoreRoute() {
   if (validPage(route)) { openWiki(route, 'replace'); return; }
   const [next, query] = location.hash.slice(1).split('?');
   const params = new URLSearchParams(query);
+  const link = params.get('link');
   editing = false;
   open = next === 'brain' && validPage(params.get('at')) ? params.get('at') : null;
+  if (next === 'brain' && B.isTopic(link) && validPage(link)) open = link;
   if (next === 'deals' && params.has('id')) dealReview.pick(params.get('id'), params.get('stage'));
   sidebar(); graph.select(open);
   const target = next || route;
   setView(['wiki', 'deals', 'trust'].includes(target) ? target : 'brain', 'replace');
+  if (next === 'brain' && link && open === link) startTopicSelection(link);
 }
 await dealReview.refresh();
 draw();

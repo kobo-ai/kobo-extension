@@ -15,6 +15,7 @@ let pending = null;      // what the service worker handed over
 let inspection = null;   // its scan
 let handled = 0;         // `at` of the pending item already being shown
 let step = 'idle';       // idle | scan | found | edit | saved
+let savedTopic = null;
 let shown = null;        // last saved path
 let links = [];          // chosen link targets (paths)
 let lastChecks = null;
@@ -31,14 +32,14 @@ function destinations() {
   if (previous && !dealList.some(d => d.id === previous)) menu.append(el('option', { value: previous, text: 'Removed deal' }));
   menu.value = previous;
   $('destination-field').hidden = !dealList.length && !previous;
-  $('category-field').hidden = $('links-field').hidden = Boolean(menu.value);
+  $('category-field').hidden = $('topic-field').hidden = $('links-field').hidden = Boolean(menu.value);
 }
 function captureDeal() {
   if (step === 'edit') return dealList.find(deal => deal.id === $('destination').value);
   if (step === 'saved') return dealGraph.pages.get(shown)?.deal;
 }
 $('destination').onchange = () => {
-  $('category-field').hidden = $('links-field').hidden = Boolean($('destination').value);
+  $('category-field').hidden = $('topic-field').hidden = $('links-field').hidden = Boolean($('destination').value);
   show();
 };
 $('open-deals').onclick = () => {
@@ -57,11 +58,17 @@ function show() {
   $('found').hidden = step !== 'found';
   $('capture').hidden = step !== 'edit';
   $('saved').hidden = step !== 'saved';
+  $('link-more').hidden = !savedTopic || !brain.files[savedTopic];
   $('empty').hidden = step !== 'idle';
   $('export').disabled = Object.keys(brain.files).length === 0;
   document.querySelector('.panel').classList.toggle('busy', step !== 'idle');
   $('scan').classList.toggle('is-brief', step === 'found');
 }
+
+function updateTopics() {
+  $('capture-topics').replaceChildren(...B.topicPages(brain).map(t => el('option', { value: t.name })));
+}
+$('link-more').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#brain?link=' + encodeURIComponent(savedTopic)) });
 
 function chips() {
   const box = $('chips'); box.replaceChildren();
@@ -78,6 +85,8 @@ const body = () => (keep ? inspection.textKept : inspection.text);
 function edit() {
   $('destination').value = ''; destinations();
   step = 'edit';
+  $('capture-topic').value = '';
+  updateTopics();
   $('quote').textContent = body();
   $('origin').textContent = [pending.pageTitle, host()].filter(Boolean).join(' · ') + (pending.pageScan ? '' : ' · text checked (page styling could not be checked)');
   $('c-title').value = body().split(/\s+/).slice(0, 6).join(' ').slice(0, 120);
@@ -145,14 +154,22 @@ $('capture').addEventListener('submit', async (e) => {
       const captureId = 'web-' + pending.at;
       await saveDealNote(dealId, { captureId, pageTitle: pending.pageTitle, title: $('c-title').value.trim() || pending.pageTitle || 'Web passage', text: body(), url: B.sourceURL(pending.url) }, keep);
       await chrome.storage.local.remove('kobo.pending');
-      pending = null; shown = sourcePath(dealId, captureId); step = 'saved';
+      pending = null; savedTopic = null; shown = sourcePath(dealId, captureId); step = 'saved';
       graph.select(shown);
       $('doc').replaceChildren(el('p', { text: 'Saved to ' + deal.name + '.' }));
       $('receipt').replaceChildren(receipt(lastChecks));
       settle(); show(); return;
     }
-    const path = B.capture(brain, { type, title: $('c-title').value, text: body(), url: pending.url, pageTitle: pending.pageTitle, links, scan: { removed, kept: keep && inspection.wording > 0, textOnly: !pending.pageScan }, keepWording: keep });
-    await B.save(brain);
+    const details = { type, title: $('c-title').value, text: body(), url: pending.url, pageTitle: pending.pageTitle, links, scan: { removed, kept: keep && inspection.wording > 0, textOnly: !pending.pageScan }, keepWording: keep };
+    const topicName = $('capture-topic').value.trim();
+    const saved = await B.changeBrain(next => {
+      const path = B.capture(next, details);
+      const topic = topicName ? B.linkTopic(next, topicName, [path]) : null;
+      return { path, topic };
+    });
+    brain = saved.brain;
+    const { path, topic } = saved.result;
+    savedTopic = topic;
     await T.record({ source: 'page', title: B.display(path), origin: host(), found: removed, decision: `Saved${removed ? ` without ${plural(removed, 'hidden item')}` : ''}${keep && inspection.wording ? `${removed ? ',' : ''} flagged wording kept` : ''}`, findings: inspection.findings });
     await chrome.storage.local.remove('kobo.pending');
     pending = null; shown = path; step = 'saved';
@@ -162,7 +179,7 @@ $('capture').addEventListener('submit', async (e) => {
     settle(); show(); graph.blink(); window.scrollTo(0, 0);
     brand.classList.remove('blink-now'); void brand.offsetWidth; brand.classList.add('blink-now');
   } catch (err) {
-    if (dealId) fail(err.message);
+    if (dealId || err.message === 'Choose a plain-text topic name.') fail(err.message);
     else fail(err.message === 'brain_full' ? 'This brain has reached 200 files. Export it and start a new one.' : 'That could not be saved. Nothing was changed.');
   } finally { submit.disabled = false; }
 });
@@ -181,6 +198,10 @@ async function refresh() {
   show();
 }
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes['kobo.brain'] && step === 'edit') {
+    brain = changes['kobo.brain'].newValue || { files: {}, company: '' };
+    updateTopics();
+  }
   if (area === 'local' && changes[DEALS_KEY]) {
     dealList = changes[DEALS_KEY].newValue || [];
     dealGraph = dealIndex(dealList);

@@ -25,10 +25,11 @@
     <div class="field"><label for="c-title">Title</label><input id="c-title" name="title" type="text" maxlength="120"></div>
     <div class="field" id="destination-field" hidden><label for="destination">Save to</label><select id="destination"></select></div>
     <div class="field" id="category-field"><label for="c-type">File under</label><select id="c-type" name="type"></select></div>
+    <div class="field" id="topic-field"><label for="capture-topic">Topic (optional)</label><input id="capture-topic" type="text" list="capture-topics" maxlength="80" placeholder="Pick or create a topic" autocomplete="off"><datalist id="capture-topics"></datalist></div>
     <div class="field" id="links-field"><label for="c-add">Links</label><div class="chips" id="chips"></div></div>
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="discard">Discard</button></div>
   </form>
-  <div class="card" id="saved" hidden><p class="eyebrow">Saved</p><div id="receipt"></div><div id="doc"></div></div>
+  <div class="card" id="saved" hidden><p class="eyebrow">Saved</p><div id="receipt"></div><div id="doc"></div><button class="ghost" type="button" id="link-more" hidden>Link more dots</button></div>
   <div class="card" id="empty" hidden>
     <p class="eyebrow">Save a passage</p>
     <p>Select text, right-click and choose <b>Save to KOBO brain</b>.</p>

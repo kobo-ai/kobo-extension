@@ -3,7 +3,7 @@
 const KEY = 'kobo.brain';
 const SEGMENT = '[A-Za-z0-9][A-Za-z0-9._-]{0,79}';
 export const PATH = new RegExp(`^(?:${SEGMENT}/){0,3}${SEGMENT}\\.md$`);
-const LINK = /\[\[([^\[\]|#\n]{1,120})(?:[|#][^\[\]\n]{0,120})?\]\]/g;
+const LINK = /\[\[([^\[\]|#\n]{1,323})(?:[|#][^\[\]\n]{0,120})?\]\]/g;
 export const MAX_FILES = 200;
 const INFLATE_BUDGET = 20_000_000;
 const encoder = new TextEncoder();
@@ -24,12 +24,23 @@ export async function load() {
   const brain = got[KEY];
   return brain && brain.files ? brain : { files: {}, company: '' };
 }
-export async function save(brain) {
+async function write(brain) {
   rebuildReadme(brain);
   await chrome.storage.local.set({ [KEY]: brain });
   return brain;
 }
-export async function reset() { await chrome.storage.local.remove(KEY); }
+export function save(brain) { return navigator.locks.request(KEY, () => write(brain)); }
+export function reset() { return navigator.locks.request(KEY, () => chrome.storage.local.remove(KEY)); }
+
+// Captures and graph edits can arrive from different extension tabs.
+export function changeBrain(edit) {
+  return navigator.locks.request(KEY, async () => {
+    const next = await load();
+    const result = edit(next);
+    await write(next);
+    return { brain: next, result };
+  });
+}
 
 /**
  * The one gate. Every file text enters the brain through here and nowhere else.
@@ -167,6 +178,42 @@ export function categories(brain) {
     }
   }
   return options;
+}
+
+export const isTopic = path => typeof path === 'string' && /^topics\/[^/]+\.md$/.test(path);
+
+export function topicPages(brain) {
+  return Object.keys(brain.files).filter(isTopic).map(path => ({ path, name: titleOf(brain, path) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// Keep membership on the topic page so linking dots never rewrites the original passages.
+export function linkTopic(brain, input, members) {
+  const name = one(input, 80).normalize('NFC');
+  if (!name || scanText(name).text !== name || /[\[\]]/.test(name)) {
+    throw new Error('Choose a plain-text topic name.');
+  }
+  const existing = topicPages(brain).find(topic => topic.name.toLowerCase() === name.toLowerCase());
+  let path = existing?.path;
+  if (!path) {
+    const base = 'topics/' + slug(name);
+    path = base + '.md';
+    for (let n = 2; Object.hasOwn(brain.files, path); n++) path = base + '-' + n + '.md';
+  }
+  const linked = new Set(links(brain).flatMap(([a, b]) => a === path ? [b] : b === path ? [a] : []));
+  const additions = [];
+  for (const member of new Set(members)) {
+    if (!Object.hasOwn(brain.files, member) || !PATH.test(member) || member === 'README.md' || member === path) {
+      throw new Error('Choose an existing note dot.');
+    }
+    if (!linked.has(member)) additions.push('- [[' + member.slice(0, -3) + ']]');
+  }
+  if (!existing || additions.length) {
+    const before = brain.files[path];
+    const text = before?.text.trimEnd() || '# ' + name;
+    put(brain, path, [text, ...additions].join('\n') + '\n', 'topic', Boolean(before?.scan?.kept));
+  }
+  return path;
 }
 
 export function sourceURL(value) {

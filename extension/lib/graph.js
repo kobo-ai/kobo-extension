@@ -45,7 +45,7 @@ export class Graph {
   }
 
   /** Replace the data. Paths that were not there before grow in. */
-  set(paths, edges, { highlight = null, pages } = {}) {
+  set(paths, edges, { highlight = null, pages, topics = [] } = {}) {
     const keep = new Set(paths.filter((p) => p !== 'README.md'));
     for (const [path, node] of this.nodes) if (!keep.has(path)) { node.el.remove(); this.nodes.delete(path); }
     const fresh = this.nodes.size > 0;
@@ -56,6 +56,7 @@ export class Graph {
       const angle = (i / Math.max(1, keep.size)) * Math.PI * 2 + (fresh ? Math.random() : 0);
       const radius = (fresh ? 60 : 170 + (i % 3) * 40) * this.scale;
       const el = svg('g', { class: 'node' + (fresh ? ' is-new' : ''), tabindex: 0, role: 'button', 'aria-label': 'Open ' + path }, this.gNodes);
+      svg('circle', { r: 16, fill: 'transparent', 'pointer-events': 'all' }, el);
       svg('circle', { class: 'pulse', r: 16 }, el);
       svg('circle', { class: 'dot', r: path.includes('/') ? 7 : 6, fill: path.includes('/') ? GREEN : GREY }, el);
       const label = svg('text', { class: 'label', y: 22, 'text-anchor': 'middle' }, el); label.textContent = display(path);
@@ -66,7 +67,7 @@ export class Graph {
         node.x = parent.x + Math.cos(angle) * 55 * this.scale;
         node.y = parent.y + Math.sin(angle) * 55 * this.scale;
       }
-      el.addEventListener('pointerdown', (e) => { this.drag = { node, moved: false }; el.setPointerCapture?.(e.pointerId); e.preventDefault(); });
+      el.addEventListener('pointerdown', (e) => { if (this.picking) return; this.drag = { node, moved: false }; el.setPointerCapture?.(e.pointerId); e.preventDefault(); });
       el.addEventListener('click', () => { if (!this.dragged) this.onOpen(path); });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onOpen(path); } });
       this.nodes.set(path, node);
@@ -83,6 +84,14 @@ export class Graph {
       const label = page.label.length > 32 ? page.label.slice(0, 31) + '…' : page.label;
       node.el.querySelector('.label').textContent = label;
     }
+    for (const { path, name } of topics) {
+      const node = this.nodes.get(path);
+      node.caption = 'Topic ' + name;
+      node.el.dataset.kind = 'topic';
+      node.el.querySelector('.label').textContent = name.length > 32 ? name.slice(0, 31) + '…' : name;
+      node.el.querySelector('title').textContent = node.caption;
+      node.el.setAttribute('aria-label', 'Open ' + node.caption);
+    }
     this.root.classList.toggle('with-labels', this.labels);
     this.edges = edges.filter(([a, b]) => (this.nodes.has(a) || a === 'README.md') && (this.nodes.has(b) || b === 'README.md'));
     this.select(highlight);
@@ -97,9 +106,9 @@ export class Graph {
   status(of) { for (const [p, node] of this.nodes) { const s = of(p); node.el.classList.toggle('had-hidden', s === 'cleaned'); node.el.classList.toggle('is-unscanned', s === 'unscanned'); } }
 
   select(path) {
-    this.selectedDealPage = this.nodes.get(path)?.el.dataset.kind ? path : null;
+    this.highlightedPage = this.nodes.get(path)?.el.dataset.kind ? path : null;
     const neighbors = new Set();
-    if (this.selectedDealPage) {
+    if (this.highlightedPage) {
       for (const [a, b] of this.edges) {
         if (a === path) neighbors.add(b);
         if (b === path) neighbors.add(a);
@@ -110,6 +119,23 @@ export class Graph {
       node.el.classList.toggle('is-related', neighbors.has(p));
     }
     this.start();
+  }
+
+  topicSelection(selected, connected = new Set()) {
+    this.picking = Boolean(selected);
+    this.start();
+    for (const [path, { el, caption }] of this.nodes) {
+      if (!selected) {
+        el.removeAttribute('aria-pressed');
+        el.removeAttribute('aria-disabled');
+        el.setAttribute('aria-label', 'Open ' + (caption || path));
+        continue;
+      }
+      const disabled = Boolean(el.dataset.kind) || connected.has(path);
+      el.setAttribute('aria-disabled', String(disabled));
+      el.setAttribute('aria-pressed', String(selected.has(path) || connected.has(path)));
+      el.setAttribute('aria-label', (connected.has(path) ? 'Already linked ' : disabled ? '' : 'Select ') + (caption || path));
+    }
   }
 
   point(name) { return name === 'README.md' ? { x: this.w / 2, y: this.h / 2 } : this.nodes.get(name); }
@@ -151,7 +177,7 @@ export class Graph {
       p.fx += (ex / len) * pull; p.fy += (ey / len) * pull; q.fx -= (ex / len) * pull; q.fy -= (ey / len) * pull;
     }
     for (const n of nodes) {
-      if (!(this.drag && this.drag.node === n)) {
+      if (!this.picking && !(this.drag && this.drag.node === n)) {
         const drift = this.still || this.paused ? 0 : 0.016;
         n.vx = (n.vx + n.fx) * 0.86 + Math.cos(this.tick * 0.006 + n.phase) * drift;
         n.vy = (n.vy + n.fy) * 0.86 + Math.sin(this.tick * 0.007 + n.phase * 1.7) * drift;
@@ -166,12 +192,12 @@ export class Graph {
       const group = a === 'README.md' || b === 'README.md' ? spokes : links;
       const segment = `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
       group.push(segment);
-      if (a === this.selectedDealPage || b === this.selectedDealPage) selected.push(segment);
+      if (a === this.highlightedPage || b === this.highlightedPage) selected.push(segment);
     }
     this.selectedLinks.setAttribute('d', selected.join(''));
     this.spokes.setAttribute('d', spokes.join(''));
     this.links.setAttribute('d', links.join(''));
-    if ((this.still || this.paused) && this.heat <= 0.02 && !this.drag) { this.running = false; return; }
+    if (this.picking || ((this.still || this.paused) && this.heat <= 0.02 && !this.drag)) { this.running = false; return; }
     if (document.hidden) { this.running = false; document.addEventListener('visibilitychange', () => this.start(), { once: true }); return; }
     // Leave time for input and painting when hundreds of SVG elements move together.
     if (nodes.length > 60 && !this.drag) setTimeout(() => requestAnimationFrame(() => this.step()), 40);

@@ -267,3 +267,13 @@ dialog.sheet::backdrop { background: rgb(25 60 41 / 24%); }
   #library #files { min-height: 6rem; }
   .stage { min-height: 0; }
 }
+
+#topic-bar { width: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: .6rem .8rem; pointer-events: auto; border: 1px solid var(--line); background: var(--panel); border-radius: .6rem; }
+#topic-bar input { min-width: 8rem; width: 12rem; max-width: 100%; border: 1px solid var(--line); border-radius: .35rem; padding: .45rem; }
+#topic-status { margin-right: auto; }
+#topic-error:empty { display: none; }
+.stage:has(#topic-bar:not([hidden])) #graph { top: calc(var(--toolbar-height) + 1.5rem); }
+.node[data-kind=topic] .dot { r: 9px; fill: var(--panel); stroke: var(--g7); stroke-width: 3px; }
+.node[aria-disabled=true] { opacity: .5; }
+.node[aria-pressed=true]:not([aria-disabled=true]) .dot { r: 10px; stroke: var(--ink); stroke-width: 3px; }
+.node[aria-pressed=true] .label { font-weight: 700; opacity: 1; }

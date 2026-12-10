@@ -39,7 +39,7 @@ export function renderFile(path, text, { exists, onOpen }) {
     const tags = []; let body = line;
     for (let m; (m = /\s?(\[(?:self-declared|source|document|tool|sample data|KOBO pick|scanned)[^\]]*\])\s*$/.exec(body)); ) { tags.unshift(m[1]); body = body.slice(0, m.index); }
     let last = 0;
-    for (const m of body.matchAll(/\[\[([^\[\]|#\n]{1,120})(?:[|#][^\[\]\n]{0,120})?\]\]/g)) {
+    for (const m of body.matchAll(/\[\[([^\[\]|#\n]{1,323})(?:[|#][^\[\]\n]{0,120})?\]\]/g)) {
       parent.append(body.slice(last, m.index));
       const target = m[1].trim().replace(/\.md$/, '') + '.md';
       const known = exists(target);

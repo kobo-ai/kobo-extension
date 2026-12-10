@@ -1,4 +1,4 @@
-import { slug, sourceURL, links, trust, stats } from './brain.js';
+import { slug, sourceURL, links, trust, stats, topicPages } from './brain.js';
 import { currentStage, stages } from './deals.js';
 import { el, summary } from './ui.js';
 
@@ -36,7 +36,7 @@ export function dealIndex(deals) {
 }
 
 export function drawBrainGraph(graph, brain, index, highlight) {
-  graph.set([...Object.keys(brain.files), ...index.pages.keys()], [...links(brain), ...index.edges], { highlight, pages: index.pages });
+  graph.set([...Object.keys(brain.files), ...index.pages.keys()], [...links(brain), ...index.edges], { highlight, pages: index.pages, topics: topicPages(brain) });
   graph.status(path => index.pages.has(path) ? '' : trust(brain.files[path]));
 }
 
