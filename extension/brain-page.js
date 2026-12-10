@@ -23,8 +23,7 @@ let brain = { files: {}, company: '' };
 let view = 'brain';
 const dealReview = setupDealReview($('deals'), $('sheet'), () => brain, {
   openPage: openWiki,
-  selectDeal: () => setView('deals'),
-  showBrain: showOnGraph,
+  selectDeal: mode => setView('deals', mode),
 });
 let dealGraph = dealIndex([]);
 let open = null;
@@ -65,7 +64,11 @@ function setView(next, mode = 'push') {
     route = 'deals?' + params;
   }
   if (location.hash !== '#' + route) {
-    history[mode === 'replace' ? 'replaceState' : 'pushState'](null, '', '#' + route);
+    const from = view === 'deals' && next === 'wiki' && dealReview.currentDeal();
+    const source = dealGraph.pages.get(open);
+    const state = from && source?.note && source.deal.id === from.id
+      ? { sourceDeal: from.id, stage: dealReview.stageId() } : null;
+    history[mode === 'replace' ? 'replaceState' : 'pushState'](state, '', '#' + route);
   }
   $('stage').dataset.view = next;
   $('library-menu').setAttribute('aria-expanded', 'false');
@@ -171,10 +174,10 @@ function renderWiki() {
   $('edit').hidden = Boolean(page);
   if (page) {
     $('tools-wiki').hidden = true;
-    host.replaceChildren(page.note ? sourceWiki(page, openWiki, showOnGraph, dealReview) : dealWiki(page, openWiki, id => {
-      dealReview.pick(id);
-      setView('deals');
-    }, dealReview, showOnGraph));
+    const parent = history.state?.sourceDeal === page.deal.id
+      ? () => dealReview.openReview(page.deal.id, history.state.stage) : openWiki;
+    host.replaceChildren(page.note ? sourceWiki(page, parent, showOnGraph, dealReview)
+      : dealWiki(page, openWiki, dealReview.openReview, dealReview, showOnGraph));
     return;
   }
   if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Open a library item or a Brain node.' }))); return; }
@@ -414,8 +417,10 @@ for (const tab of document.querySelectorAll('.seg button')) tab.addEventListener
       sidebar();
     }
   }
-  const page = dealGraph.pages.get(open);
-  if (tab.dataset.view === 'deals' && ['wiki', 'brain'].includes(view) && page) dealReview.pick(page.deal.id);
+  if (tab.dataset.view === 'deals') {
+    dealReview.pick();
+    $('deals').scrollTop = 0;
+  }
   setView(tab.dataset.view);
 });
 document.querySelector('.seg').addEventListener('keydown', event => {
@@ -548,7 +553,7 @@ $('demo').addEventListener('click', () => {
   if (own && button.dataset.armed !== '1') { button.dataset.armed = '1'; button.textContent = 'Click again: replaces your brain (export first)'; setTimeout(() => { button.dataset.armed = ''; button.textContent = 'Example company'; }, 5000); return; }
   button.dataset.armed = ''; button.textContent = 'Example company'; loadDemo();
 });
-$('start-deal').addEventListener('click', () => setView('deals'));
+$('start-deal').addEventListener('click', () => { dealReview.pick(); setView('deals'); });
 $('start-own').addEventListener('click', () => { $('welcome').hidden = true; $('kickoff').hidden = false; $('k-company').focus(); });
 $('kick-back').addEventListener('click', () => { $('kickoff').hidden = true; draw(); });
 
@@ -616,7 +621,7 @@ function restoreRoute() {
   editing = false;
   open = next === 'brain' && validPage(params.get('at')) ? params.get('at') : null;
   if (next === 'brain' && B.isTopic(link) && validPage(link)) open = link;
-  if (next === 'deals' && params.has('id')) dealReview.pick(params.get('id'), params.get('stage'));
+  if ((next || route) === 'deals') dealReview.pick(params.get('id'), params.get('stage'));
   sidebar(); graph.select(open);
   const target = next || route;
   setView(['wiki', 'deals', 'trust'].includes(target) ? target : 'brain', 'replace');

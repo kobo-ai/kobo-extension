@@ -1,4 +1,4 @@
-import { dealTrail, sourceList, sourcePath } from './deal-wiki.js';
+import { sourceList, sourcePath } from './deal-wiki.js';
 import { STATUS_KEY, connectFolder, disconnectFolder } from './deal-folder.js';
 import { el, download, sheet } from './ui.js';
 import { scanText } from './scan.js';
@@ -15,18 +15,16 @@ function excerpt(text) {
   return text.split('\n').filter(line => !/^## Links\s*$/i.test(line) && !linksOnly.test(line)).join('\n').trim();
 }
 
-export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal, showBrain }) {
+export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal }) {
   let deals = [];
   let connection;
   let viewingStage;
-  let selected = localStorage.getItem('kobo.selectedDeal');
+  let selected;
   const error = el('p', { class: 'error', role: 'alert' });
   const active = () => deals.find(d => d.id === selected);
   function pick(id, stageId) {
-    selected = deals.find(d => d.id === id)?.id || deals[0]?.id;
+    selected = deals.find(d => d.id === id)?.id;
     viewingStage = stages.find(stage => stage.id === stageId)?.id;
-    if (selected) localStorage.setItem('kobo.selectedDeal', selected);
-    render();
   }
 
   function form(title, fields, label, save) {
@@ -44,18 +42,18 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
       finally { submit.disabled = false; }
     };
 
-    box.querySelector('input, select, textarea')?.focus();
+    [...box.querySelectorAll('input, select, textarea')].find(node => node.getClientRects().length)?.focus();
   }
 
   function newDeal() {
     const name = el('input', { type: 'text', maxlength: 100, required: '' });
     form('New deal', [field('Deal name', name)], 'Create deal', async () => {
       const id = await createDeal(name.value);
-      deals = await loadDeals(); pick(id); selectDeal();
+      deals = await loadDeals(); openReview(id);
     });
   }
 
-  function noteForm(deal, note, fromBrain = false) {
+  function noteForm(deal, note) {
     const title = el('input', { type: 'text', required: '', maxlength: 200, placeholder: 'e.g. Founder call or pitch deck, slide 8' });
     const date = el('input', { type: 'date', required: '' });
     const url = el('input', { type: 'url', placeholder: 'https://…' });
@@ -65,9 +63,9 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
     body.value = note?.text || ''; url.value = note?.url || ''; question.value = note?.question || '';
     const fields = [];
 
-    if (fromBrain) {
+    if (!note) {
       const brain = getBrain();
-      const picker = el('select', { required: '' }, el('option', { value: '', text: 'Choose a saved page' }));
+      const picker = el('select', {}, el('option', { value: '', text: 'Choose a saved page' }));
 
       for (const path of Object.keys(brain.files).sort().filter(p => !['README.md', 'AGENTS.md'].includes(p))) {
         picker.append(el('option', { value: path, text: path }));
@@ -79,9 +77,10 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
         body.value = file ? excerpt(file.text) : '';
         url.value = file?.text.match(/^Source URL: (https?:\/\/\S+)$/m)?.[1] || '';
         date.value = today(file?.updated ? new Date(file.updated) : new Date());
+        check();
       };
 
-      fields.push(field('Brain page', picker), el('p', { class: 'muted', text: 'Only the excerpt you save is copied.' }));
+      if (picker.options.length > 1) fields.push(el('details', { class: 'copy-source' }, el('summary', { text: 'Copy from brain' }), field('Brain page', picker)));
     }
 
     const keep = el('input', { type: 'checkbox' });
@@ -99,7 +98,6 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
 
     for (const control of [title, body, question]) control.addEventListener('input', check);
 
-    if (fromBrain) fields[0].addEventListener('change', check);
     check();
     fields.push(field('Source name', title), field('Source date', date), field('Source URL (optional)', url),
       field('Note or excerpt', body), field('Next-call question (optional)', question), warning);
@@ -139,24 +137,46 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
     });
   }
 
-  function pipeline(deal) {
-    const current = currentStage(deal);
-    const stage = stages.find(item => item.id === viewingStage) || current;
+  function openReview(id, stageId) {
+    pick(id, stageId);
+    selectDeal();
+    host.scrollTop = 0;
+    host.querySelector('h1')?.focus({ preventScroll: true });
+  }
+
+  function board() {
+    const lanes = stages.map(stage => {
+      const members = deals.filter(deal => currentStage(deal) === stage);
+      const cards = members.map(deal => el('li', {}, el('button', {
+        type: 'button', class: 'pipeline-card', onclick: () => openReview(deal.id),
+      }, el('strong', { text: deal.name }), el('small', {
+        text: deal.notes.length + (deal.notes.length === 1 ? ' source' : ' sources'),
+      }))));
+      return el('section', { class: 'pipeline-lane', 'aria-label': stage.name },
+        el('h2', {}, stage.name, el('span', { class: 'count', text: String(members.length) })),
+        cards.length ? el('ul', {}, ...cards) : el('p', { class: 'muted', text: 'No deals' }));
+    });
+    return el('div', { class: 'pipeline-in' },
+      el('header', { class: 'pipeline-head' }, el('h1', { tabindex: '-1', text: 'Deal pipeline' }), button('New deal', newDeal, true)),
+      el('div', { class: 'pipeline-board' }, ...lanes));
+  }
+
+  function stagePicker(deal) {
+    const select = el('select', { 'aria-label': 'Stage' }, ...stages.map(stage => el('option', { value: stage.id, text: stage.name })));
+    select.value = currentStage(deal).id;
+    select.onchange = async () => {
+      viewingStage = undefined;
+      try { await moveDeal(deal.id, select.value); }
+      catch (err) {
+        select.value = currentStage(deal).id;
+        error.textContent = err.message;
+      }
+    };
+    return field('Stage', select);
+  }
+
+  function stageFields(deal, stage) {
     const points = deal.points?.[stage.id] || {};
-    const steps = el('div', { class: 'deal-stages', 'aria-label': 'Investment stages' });
-
-    for (const item of stages) {
-      const step = button(item.name, () => {
-        viewingStage = item.id;
-        selectDeal();
-        host.querySelector('.deal-stages [aria-pressed=true]')?.focus();
-      });
-      step.setAttribute('aria-pressed', String(stage === item));
-
-      if (item === current) step.setAttribute('aria-current', 'step');
-      steps.append(step);
-    }
-
     const values = el('dl', { class: 'deal-points' });
 
     for (const name of stage.fields) {
@@ -167,11 +187,27 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
       values.append(el('dt', { text: name }), value);
     }
 
-    return el('section', { class: 'review-section' }, el('h2', { text: 'Current stage · ' + current.name }), steps,
-      stage === current ? null : el('h3', { text: stage.name + ' fields' }), values, el('div', { class: 'row' }, button('Edit fields', () => editFields(deal, stage)),
-        stage === current ? null : button('Move to ' + stage.name, async () => {
-          try { await moveDeal(deal.id, stage.id); } catch (err) { error.textContent = err.message; }
-        })));
+    const label = stage === currentStage(deal) ? 'Edit fields' : 'Edit ' + stage.name + ' fields';
+    return el('div', { class: 'stage-fields' }, values, button(label, () => editFields(deal, stage)));
+  }
+
+  function allFields(deal) {
+    const current = currentStage(deal);
+    const section = el('section', { class: 'review-section' },
+      el('h2', { text: current.name + ' fields' }), stageFields(deal, current));
+    for (const stage of stages.filter(item => item !== current)) {
+      const expanded = stage.id === viewingStage;
+      const summary = el('summary', { text: stage.name, 'data-stage': stage.id });
+      summary.onclick = event => {
+        event.preventDefault();
+        viewingStage = expanded ? undefined : stage.id;
+        selectDeal('replace');
+        host.querySelector('[data-stage="' + stage.id + '"]').focus();
+      };
+      section.append(el('details', { class: 'stage-history', ...(expanded ? { open: '' } : {}) },
+        summary, stageFields(deal, stage)));
+    }
+    return section;
   }
 
   function claude(deal) {
@@ -223,40 +259,36 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
   }
 
   function render() {
-    if (!active()) { selected = deals[0]?.id; viewingStage = null; }
     const deal = active();
-    const inner = el('div', { class: 'wiki-in deal-in' }, el('h1', { text: 'Deal review' }));
     error.textContent = '';
-
     if (!deal) {
-      inner.append(el('p', { text: 'Add a deal to collect sources and plan your next call.' }), button('New deal', newDeal, true));
-    } else {
-      const picker = el('select', { 'aria-label': 'Selected deal' }, ...deals.map(d => el('option', { value: d.id, text: d.name })));
-      picker.value = deal.id; picker.onchange = () => { pick(picker.value); selectDeal(); };
-      inner.prepend(dealTrail(deal, 'Review', openPage, showBrain));
-      inner.append(el('div', { class: 'row deal-picker' }, field('Deal', picker), button('New deal', newDeal)),
-        pipeline(deal));
-      const prep = el('section', { class: 'review-section' }, el('h2', { text: 'Next call' }));
-      const notes = deal.notes;
-
-      if (notes.length || Object.values(deal.points || {}).some(points => Object.keys(points).length)) prep.append(el('ul', { class: 'deal-questions' }, ...callQuestions(notes).map(q => el('li', { text: q }))),
-        button('Export for Claude or ChatGPT', () => preview(deal)));
-      else prep.append(el('p', { class: 'muted', text: 'Add a source to prepare your brief.' }));
-      const copyPage = button('Copy from brain', () => noteForm(deal, null, true));
-      copyPage.disabled = !Object.keys(getBrain().files).some(p => !['README.md', 'AGENTS.md'].includes(p));
-      const evidence = el('section', { class: 'review-section' }, el('h2', { text: 'Sources (' + notes.length + ')' }),
-        el('div', { class: 'row' }, button('Add source', () => noteForm(deal)), copyPage));
-
-      if (notes.length) evidence.append(sourceList(deal, openPage));
-
-      prep.append(claude(deal));
-      inner.append(evidence, prep);
-      inner.append(el('p', { class: 'muted', text: 'Shared files stay in the folder after disconnect or removal.' }),
-        el('button', { type: 'button', class: 'quiet', text: 'Remove deal', onclick: () =>
-          confirmRemoval('Remove ' + deal.name + ' and all its notes?', () => removeDeal(deal.id)) }));
+      host.replaceChildren(board(), error);
+      return;
     }
+    const inner = el('div', { class: 'wiki-in deal-in' },
+      el('nav', { class: 'deal-trail', 'aria-label': 'Breadcrumb' },
+        el('button', { type: 'button', class: 'trail-link', text: '← Pipeline', onclick: () => openReview() })),
+      el('header', { class: 'dossier-head' },
+        el('h1', { tabindex: '-1', text: deal.name }), stagePicker(deal)));
+    const prep = el('section', { class: 'review-section' }, el('h2', { text: 'Next call' }));
+    const notes = deal.notes;
 
+    if (notes.length || Object.values(deal.points || {}).some(points => Object.keys(points).length)) prep.append(el('ul', { class: 'deal-questions' }, ...callQuestions(notes).map(q => el('li', { text: q }))),
+      button('Export for Claude or ChatGPT', () => preview(deal)));
+    else prep.append(el('p', { class: 'muted', text: 'Add a source to prepare your brief.' }));
+    const evidence = el('section', { class: 'review-section' }, el('header', { class: 'evidence-heading' },
+      el('h2', { text: 'Sources (' + notes.length + ')' }), button('Add source', () => noteForm(deal))));
+    if (notes.length) evidence.append(sourceList(deal, openPage));
+
+    prep.append(claude(deal));
+    inner.append(evidence, allFields(deal), prep);
+    inner.append(el('p', { class: 'muted', text: 'Shared files stay in the folder after disconnect or removal.' }),
+      el('button', { type: 'button', class: 'quiet', text: 'Remove deal', onclick: () =>
+        confirmRemoval('Remove ' + deal.name + ' and all its notes?', () => removeDeal(deal.id)) }));
+
+    const stageFocused = host.contains(document.activeElement) && document.activeElement.matches('select[aria-label="Stage"]');
     host.replaceChildren(inner); inner.append(error);
+    if (stageFocused) inner.querySelector('select[aria-label="Stage"]').focus({ preventScroll: true });
   }
 
   const refresh = async () => {
@@ -270,6 +302,6 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
     if (area === 'local' && changes[DEALS_KEY]) { deals = changes[DEALS_KEY].newValue || []; render(); }
   });
 
-  return { refresh, render, pick, currentDeal: active, stageId: () => viewingStage, addSource: noteForm, editSource: noteForm, editFields,
+  return { refresh, render, pick, openReview, currentDeal: active, stageId: () => viewingStage, addSource: noteForm, editSource: noteForm, editFields,
     removeSource: (deal, note) => confirmRemoval('Remove “' + note.title + '” from ' + deal.name + '?', () => removeNote(deal.id, note.id)) };
 }

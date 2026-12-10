@@ -70,10 +70,13 @@ export function sourceList(deal, openWiki) {
   const list = el('ul', { class: 'evidence-list' });
 
   for (const [i, note] of deal.notes.entries()) {
-    list.append(el('li', {}, el('button', { type: 'button', class: 'evidence-row', onclick: () => openWiki(sourcePath(deal.id, note.id)) },
+    const url = sourceURL(note.url);
+    list.append(el('li', { class: 'source-item' }, el('button', { type: 'button', class: 'evidence-row', onclick: () => openWiki(sourcePath(deal.id, note.id)) },
       el('span', { class: 'source-id', text: 'S' + (i + 1) }),
       el('span', { class: 'evidence-title' }, el('strong', { text: note.title }), el('small', { text: sourceMeta(note) })),
-      el('span', { 'aria-hidden': 'true', text: '›' }))));
+      el('span', { 'aria-hidden': 'true', text: '›' })),
+      url ? el('a', { class: 'source-original', href: url, target: '_blank', rel: 'noreferrer',
+        'aria-label': 'Open original source for ' + note.title, text: 'Original ↗' }) : null));
   }
   return list;
 }

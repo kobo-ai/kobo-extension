@@ -19,11 +19,15 @@ async function run() {
     const errors = [];
     page.on('pageerror', err => errors.push(err.message));
     const btn = name => page.getByRole('button', { name, exact: true });
+    const dealsTab = page.getByRole('tab', { name: 'Deals' });
+    const pipeline = page.getByRole('heading', { name: 'Deal pipeline' });
+    const stage = page.getByLabel('Stage', { exact: true });
+    const lane = name => page.locator('.pipeline-board').getByRole('region', { name, exact: true });
     const create = async name => {
       await btn('New deal').click();
       await page.getByLabel('Deal name').fill(name);
       await btn('Create deal').click();
-      await page.waitForFunction(name => document.querySelector('#deals select')?.selectedOptions[0]?.text === name, name);
+      await page.locator('#deals').getByRole('heading', { name, exact: true }).waitFor();
     };
     const manual = async (source, text) => {
       await btn('Add source').click();
@@ -34,6 +38,8 @@ async function run() {
     };
     await page.goto(base + '/brain.html');
     await btn('Review a deal').click();
+    await pipeline.waitFor();
+    assert.equal(await page.locator('.pipeline-lane').count(), 5);
     await create('Signal');
     await btn('Signal Screening').click();
     await btn('Add source').press('Enter');
@@ -57,13 +63,15 @@ async function run() {
     await page.locator('#wiki').getByText('Founder research', { exact: true }).waitFor();
     assert.ok(await btn('Edit fields').evaluate(node => document.activeElement === node));
     await btn('Open deal review').click();
+    await btn('← Pipeline').click();
     await create('Signal Labs');
     await manual('Private Beta interview', 'Beta confidential annual revenue is 731.');
-    const select = page.getByLabel('Selected deal');
-    await select.selectOption({ label: 'Signal' });
+    await btn('← Pipeline').click();
+    assert.equal(await lane('Screening').getByRole('button').count(), 2);
+    await lane('Screening').getByRole('button', { name: 'Signal 1 source', exact: true }).click();
     const signalURL = page.url();
     await page.goBack();
-    assert.equal(await select.locator('option:checked').innerText(), 'Signal Labs');
+    await pipeline.waitFor();
     await page.goForward();
     assert.equal(page.url(), signalURL);
     await page.reload();
@@ -107,9 +115,18 @@ async function run() {
     });
     await btn('Choose deal folder').click();
     await btn('Disconnect folder').waitFor();
-    await btn('First call').click();
-    await btn('Move to First call').click();
-    await page.getByRole('heading', { name: 'Current stage · First call' }).waitFor();
+    await stage.selectOption('first-call');
+    await page.getByRole('heading', { name: 'First call fields' }).waitFor();
+    await btn('← Pipeline').click();
+    await page.reload();
+    assert.equal(await lane('Screening').getByRole('button').count(), 1);
+    await lane('First call').getByRole('button', { name: 'Signal 2 sources' }).click();
+    assert.equal(await stage.inputValue(), 'first-call');
+    assert.equal(await page.getByRole('link', { name: 'Open original source for March deck' }).getAttribute('href'), 'https://example.org/pilots?period=q1#detail');
+    await page.locator('#deals').getByRole('button', { name: /S2 March deck/ }).click();
+    await page.reload();
+    await page.locator('#wiki').getByRole('navigation').getByRole('button', { name: 'Signal' }).click();
+    await page.locator('#deals').getByRole('heading', { name: 'Signal', exact: true }).waitFor();
     await btn('Edit fields').click();
     await page.getByLabel('Traction', { exact: true }).fill('18 paying accounts');
     await page.getByLabel('Traction source', { exact: true }).selectOption({ label: '[S1] Call with founder' });
@@ -152,7 +169,8 @@ async function run() {
       return (await (await file.getFile()).text()).includes('Traction: 18 paying accounts [S1]');
     });
     assert.ok(!(await readMirror()).includes('Beta confidential'));
-    await btn('Copy from brain').click();
+    await btn('Add source').click();
+    await page.getByText('Copy from brain', { exact: true }).click();
     await page.getByLabel('Brain page').selectOption('notes/research.md');
     assert.match(await page.getByLabel('Note or excerpt').inputValue(), /analyst reviewed/);
     await page.getByLabel('Next-call question (optional)').fill('Which of the pilots renewed?');
@@ -181,7 +199,8 @@ async function run() {
       });
       await fs.writeFile(process.env.KOBO_TEST_DEAL_FILE, json);
     }
-    await select.selectOption({ label: 'Signal Labs' });
+    await dealsTab.click();
+    await lane('Screening').getByRole('button', { name: 'Signal Labs 1 source' }).click();
     assert.ok(await btn('Choose deal folder').isDisabled());
     await btn('Export for Claude or ChatGPT').click();
     const other = await page.locator('.deal-preview').textContent();
@@ -198,22 +217,24 @@ async function run() {
     assert.equal(await btn('Export for Claude or ChatGPT').count(), 0);
     assert.equal(await page.locator('.node[data-kind=source]').count(), 3);
     await btn('Remove deal').click(); await btn('Remove').click();
+    await lane('First call').getByRole('button', { name: 'Signal 3 sources' }).click();
     await page.getByText('Sources (3)', { exact: true }).waitFor();
     await btn('Disconnect folder').click();
     await btn('Choose deal folder').waitFor();
-    await btn('Diligence').click();
-    await btn('Move to Diligence').click();
-    await page.getByRole('heading', { name: 'Current stage · Diligence' }).waitFor();
+    await stage.selectOption('diligence');
+    await page.getByRole('heading', { name: 'Diligence fields' }).waitFor();
     assert.equal(await readMirror(), mirrored);
-    await btn('First call').click();
+    const historyFields = page.locator('.stage-history').filter({ has: page.locator('summary', { hasText: 'First call' }) });
+    await historyFields.locator('summary').click();
     await page.getByText('18 paying accounts [S1]', { exact: true }).waitFor();
     await btn('[S1]').click();
     await wiki.getByRole('heading', { name: 'Call with founder' }).waitFor();
     await page.goBack();
-    assert.equal(await btn('First call').getAttribute('aria-pressed'), 'true');
+    assert.ok(await historyFields.evaluate(node => node.open));
     await page.reload();
-    assert.equal(await btn('First call').getAttribute('aria-pressed'), 'true');
+    assert.ok(await historyFields.evaluate(node => node.open));
     // An existing file belonging to a different deal must survive a mistaken folder choice.
+    await dealsTab.click();
     await create('Another company');
     await page.evaluate(() => {
       window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('Signal');
@@ -229,9 +250,22 @@ async function run() {
     assert.equal(await btn('Library').getAttribute('aria-expanded'), 'false');
     assert.ok(await wiki.evaluate(node => node.scrollWidth <= node.clientWidth));
     await page.getByRole('tab', { name: 'Deals' }).click();
-    assert.equal(await select.locator('option:checked').innerText(), 'Signal');
+    await pipeline.waitFor();
+    assert.ok(await page.locator('#deals').evaluate(node => node.scrollWidth <= node.clientWidth));
+    await lane('Diligence').getByRole('button', { name: 'Signal 3 sources' }).press('Enter');
+    assert.equal(await stage.inputValue(), 'diligence');
     await page.getByRole('tab', { name: 'Deals' }).press('ArrowLeft');
     await page.locator('#graph .node.is-selected[data-kind=deal]').waitFor();
+    await page.goto(base + '/brain.html#deals?id=removed');
+    await pipeline.waitFor();
+    assert.equal(new URL(page.url()).hash, '#deals');
+    await sw.evaluate(async () => {
+      const key = 'kobo.dealReviews';
+      const stored = (await chrome.storage.local.get(key))[key];
+      await chrome.storage.local.set({ [key]: [...stored, { id: 'legacy', name: 'Legacy deal', notes: [] }] });
+    });
+    await lane('Screening').getByRole('button', { name: 'Legacy deal 0 sources' }).click();
+    assert.equal(await stage.inputValue(), 'screening');
     assert.deepEqual(errors, []);
     console.log('PASS deal capture, stages, Brain reflection, scoped export, live folder updates, disconnect and collision protection');
   } finally { await ctx.close(); await fs.rm(profile, { recursive: true, force: true }); }

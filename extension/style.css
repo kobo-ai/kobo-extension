@@ -172,18 +172,38 @@ select.addlink{border:1.5px dashed #9fb3a2;border-radius:99px;padding:4px 8px;ba
 .deal-in h1 { font-size: clamp(26px, 4vw, 38px); letter-spacing: -.035em; }
 .deal-in h2, .deal-in h3 { margin-top: 12px; }
 .deal-in > .btn, .deal-in > .quiet { align-self: flex-start; }
-.deal-picker { align-items: flex-end; }
-.deal-picker label { flex: 1 1 12rem; }
 .deal-questions { padding-left: 1.4rem; line-height: 1.5; }
 .deal-questions li + li { margin-top: .5rem; }
 .deal-preview { white-space: pre-wrap; overflow-wrap: anywhere; }
 .deal-preview { font: 14px/1.5 var(--body); max-height: 50vh; overflow: auto; padding: 14px; background: var(--mint50); }
 .field input[type=url], .field input[type=date] { border: 1.5px solid var(--line); border-radius: 9px; padding: 9px 11px; background: #fff; width: 100%; }
 
-.deal-stages { display: flex; flex-wrap: wrap; gap: .4rem; }
-.deal-stages .btn { text-transform: none; letter-spacing: normal; }
-.deal-stages [aria-pressed=true] { background: var(--ink, #173b2a); color: white; }
-.deal-stages [aria-current=step]::before { content: '● '; }
+#deals:has(.pipeline-in) { padding-inline: clamp(16px, 2.5vw, 40px); }
+.pipeline-in { container-type: inline-size; }
+.pipeline-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1.5rem; }
+.pipeline-head h1 { font-size: clamp(1.7rem, 3vw, 2.4rem); letter-spacing: -.04em; }
+.pipeline-board { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .65rem; }
+.pipeline-lane { padding: .75rem; border-top: 3px solid var(--g7); background: var(--mint50); border-radius: 6px; min-width: 0; }
+.pipeline-lane h2 { display: flex; align-items: baseline; justify-content: space-between; gap: .3rem; font-size: .94rem; line-height: 1.3; margin-bottom: .85rem; }
+@container (min-width: 43.01rem) {
+  .pipeline-lane h2 { min-height: 2.6em; }
+}
+.pipeline-lane .count { background: var(--panel); }
+.pipeline-lane ul { display: grid; gap: .5rem; list-style: none; padding: 0; }
+.pipeline-card { display: grid; width: 100%; gap: .4rem; text-align: left; padding: .8rem; color: var(--ink); background: var(--panel); border: 1px solid var(--line); border-radius: 7px; cursor: pointer; overflow-wrap: anywhere; }
+.pipeline-card:hover, .pipeline-card:focus-visible { border-color: var(--g7); }
+.pipeline-card small { color: var(--mute); }
+@container (max-width: 43rem) {
+  .pipeline-board { grid-template-columns: 1fr; }
+  .pipeline-lane h2 { justify-content: flex-start; gap: .6rem; }
+}
+.stage-fields { display: grid; gap: .8rem; }
+.stage-fields .btn { justify-self: start; }
+.stage-history { border-top: 1px solid var(--soft); }
+.stage-history summary, .copy-source summary { cursor: pointer; padding-block: .6rem; font-weight: 600; }
+.source-item { display: flex; align-items: center; gap: .5rem; }
+.source-item .evidence-row { flex: 1; min-width: 0; }
+.source-original { flex-shrink: 0; color: var(--g7); font-size: .84rem; padding: .6rem .25rem; }
 .deal-points { display: grid; grid-template-columns: minmax(7rem, 1fr) 3fr; gap: .5rem 1rem; }
 .deal-points dt { font-weight: 600; }
 .deal-points dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
