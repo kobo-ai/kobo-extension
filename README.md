@@ -34,7 +34,7 @@ Each deal starts in **Screening**. Drag a deal card into another pipeline lane t
 
 Use **Connect Claude** in the sidebar to share the Brain and your deals with Claude Desktop. In Claude, ask “Use KOBO to prepare my next founder call for this deal.”
 
-For ChatGPT or Claude on the web, **Export for Claude or ChatGPT** lets you preview and download a text brief. Deal records stay separate from the company brain ZIP, Claude snapshot and Google Drive sync.
+For ChatGPT or Claude on the web, **Export for Claude or ChatGPT** lets you preview and download a text brief. The workspace backup includes deal records. The Claude Brain snapshot and Google Drive sync include only Brain pages.
 
 ## Optional Google Drive sync
 
@@ -44,7 +44,7 @@ Edit in Chrome. The next sync replaces the document contents, including edits ma
 
 ## Backup and restore
 
-Choose **Export Brain notes** for a portable copy of the Markdown pages. Open it in an editor or restore it using **Import Brain notes**. Import rebuilds the index, rechecks the text, and gives you a choice when it flags wording. Importing into a populated brain shows the file counts and lets you export the current brain before confirming replacement. The ZIP contains the pages and their written source tags. Deals, deal sources, scan history and browser preferences stay in your profile. The brain supports up to 200 files including its index.
+Choose **Export backup** to download `kobo-backup.zip`. It includes your Brain pages and topics, pipeline stages, deal fields, saved source text, URLs and follow-up questions. **Import backup** restores them together. A fresh install also offers **Restore backup** on the welcome screen. KOBO scans imported text and asks before replacing an existing workspace. Older Markdown ZIPs replace only the Brain pages and preserve your deals. Browser settings, connection permissions and the scan log stay in the profile.
 
 ## Connect Claude Desktop
 
@@ -61,7 +61,7 @@ Claude Desktop requires local UV extension support. First launch needs internet 
 
 ### Let Claude edit a folder
 
-For editable Markdown files, choose **Export Brain notes** in Chrome and unzip the brain. Open **kobo-brain.mcpb** from the [beta release assets](https://github.com/verun-ai/kobo-extension/releases), choose the folder containing `README.md`, and turn on **Allow writing notes**. This optional connector supports up to 200 pages and 64 MB of text. To bring edits back into Chrome, zip the folder and import it. If both copies changed, reconcile the files before replacing either copy.
+For editable Markdown files, choose **Export backup** in Chrome and unzip it. The Markdown pages are in the **KOBO Brain** folder. Open **kobo-brain.mcpb** from the [beta release assets](https://github.com/verun-ai/kobo-extension/releases), choose the folder containing `README.md`, and turn on **Allow writing notes**. This optional connector supports up to 200 pages and 64 MB of text. To bring edits back into Chrome, zip just the **KOBO Brain** folder and import it. If both copies changed, reconcile the files before replacing either copy.
 
 ## Scanner coverage
 

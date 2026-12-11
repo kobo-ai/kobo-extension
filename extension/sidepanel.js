@@ -1,3 +1,4 @@
+import { downloadBackup } from './lib/backup.js';
 // KOBO Brain side panel: scan the marked passage, let the user decide and edit, then save.
 import { dealIndex, dealPath, sourcePath, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
 import { DEALS_KEY, readDeals, loadDeals, saveDealNote } from './lib/deals.js';
@@ -5,7 +6,7 @@ import * as B from './lib/brain.js';
 import * as T from './lib/trust.js';
 import { Graph } from './lib/graph.js';
 import { wordmark } from './lib/mark.js';
-import { categoryPicker, el, renderFile, download } from './lib/ui.js';
+import { categoryPicker, el, renderFile } from './lib/ui.js';
 import { playScan, settle, findingList, receipt } from './lib/scanview.js';
 
 const $ = (id) => document.getElementById(id);
@@ -62,7 +63,7 @@ function show() {
   $('saved').hidden = step !== 'saved';
   $('link-more').hidden = !savedTopic || !brain.files[savedTopic];
   $('empty').hidden = step !== 'idle';
-  $('export').disabled = Object.keys(brain.files).length === 0;
+  $('export').disabled = Object.keys(brain.files).length === 0 && !dealGraph.deals;
   document.querySelector('.panel').classList.toggle('busy', step !== 'idle');
   $('scan').classList.toggle('is-brief', step === 'found');
 }
@@ -190,7 +191,7 @@ $('capture').addEventListener('submit', async (e) => {
 });
 
 $('open').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + (step === 'saved' && shown ? encodeURI(shown) : 'brain')) }));
-$('export').addEventListener('click', () => download(B.exportZip(brain), 'kobo-brain.zip'));
+$('export').addEventListener('click', () => downloadBackup().catch(() => fail('Could not export the backup. Try again.')));
 
 async function refresh() {
   brain = await B.load();

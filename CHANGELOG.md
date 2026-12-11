@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.7.3
+
+- Export Brain pages, topics, deals and their sources together in one backup ZIP.
+- Restore a pipeline with its stages, fields, source citations and follow-up questions. KOBO asks before replacing an existing workspace.
+- Import older Markdown ZIPs while keeping the current pipeline.
+
 ## 0.7.2
 
 - Publish the KOBO Now LLC beta evaluation license with the extension and Claude connector downloads.

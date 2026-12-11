@@ -1,3 +1,4 @@
+import { downloadBackup, readBackup, restoreBackup, snapshot } from './lib/backup.js';
 import { dealPath, dealIndex, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
 import { DEALS_KEY, currentStage, stageSummary, loadDeals, readDeals } from './lib/deals.js';
 import { setupDealReview } from './lib/deal-review.js';
@@ -153,7 +154,7 @@ function draw({ highlight = open } = {}) {
   const empty = paths().length === 0;
   $('welcome').hidden = view === 'deals' || !empty || dealGraph.deals > 0 || !$('kickoff').hidden;
   if (view === 'deals') dealReview.render();
-  $('export').disabled = empty;
+  $('export').disabled = empty && !dealGraph.deals;
   $('new-note').disabled = empty && !dealGraph.deals;
   $('new-note').textContent = empty && dealGraph.deals ? 'Create a brain' : '+ New note';
   if (view === 'wiki') renderWiki();
@@ -275,30 +276,44 @@ function newNote(preset = {}) {
 }
 
 async function importFile(file) {
-  let result; const buffer = await file.arrayBuffer();
-  const problems = { not_a_zip: 'That file is not a zip.', no_markdown_found: 'No Markdown files found in that zip.', brain_full: 'This archive exceeds the 200-file brain limit.', duplicate_path: 'Two files have the same path.', zip_too_large: 'That zip is too large.' };
-  try { result = await B.importZip(buffer); }
-  catch (err) { fail(problems[err.message] || 'The zip could not be read. Nothing was changed.'); return; }
-  const findings = result.found.flatMap((f) => T.fromScan(f.findings).map((x) => ({ ...x, label: `${f.path} · ${x.label}` })));
-  const count = Object.keys(result.brain.files).length - 1;
-  const how = await review({ title: 'Importing a brain', subject: `${file.name} · ${plural(count, 'file')}`, checks: T.summarize([{ findings }]), findings, saveLabel: 'Import without flagged text' });
+  const buffer = await file.arrayBuffer();
+  const result = await readBackup(buffer);
+  const current = await snapshot();
+  const full = Array.isArray(result.deals);
+  const currentFiles = Object.keys(current[B.BRAIN_KEY]?.files || {}).length;
+  const currentDeals = current[DEALS_KEY] || [];
+  const files = Object.keys(result.brain.files).length;
+  const describe = (files, deals) => [plural(files, 'file'), plural(deals.length, 'deal'),
+    plural(deals.reduce((total, deal) => total + deal.notes.length, 0), 'source')].join(', ');
+  const contents = full ? describe(files, result.deals) : plural(files, 'file');
+  const findings = result.found.flatMap(f => T.fromScan(f.findings).map(x => ({ ...x, label: f.path + ' · ' + x.label })));
+  const how = await review({ title: full ? 'Restoring a backup' : 'Importing Brain notes', subject: file.name + ' · ' + contents,
+    checks: T.summarize([{ findings }]), findings, saveLabel: 'Import without flagged text' });
   if (!how) return;
-  if (paths().length) {
+  if (currentFiles || (full && currentDeals.length)) {
     const replace = await new Promise(resolve => {
-      sheet($('sheet'), { title: 'Replace your current brain?',
-        intro: `Importing ${file.name} replaces all ${paths().length} current files with ${Object.keys(result.brain.files).length} files. Export a copy first to keep your current notes.`,
+      sheet($('sheet'), { title: full ? 'Replace your workspace?' : 'Replace your current brain?',
+        intro: full ? 'Replace ' + describe(currentFiles, currentDeals) + ' with ' + contents + ' from this backup?'
+          : 'Replace ' + plural(currentFiles, 'file') + ' with ' + contents + '? Your deals stay in place.',
         actions: [
           { label: 'Cancel', run: close => { close(); resolve(false); } },
-          { label: 'Export current brain', run: () => download(B.exportZip(brain), 'kobo-brain.zip') },
-          { label: 'Replace brain', primary: true, run: close => { close(); resolve(true); } }
+          { label: 'Back up current workspace', run: exportWorkspace },
+          { label: full ? 'Replace workspace' : 'Replace brain', primary: true, run: close => { close(); resolve(true); } }
         ] });
     });
     if (!replace) return;
   }
-  const inspection = { findings, wording: findings.filter((f) => f.check === 'instruction').length };
-  await T.record({ source: 'import', title: plural(count, 'file'), origin: file.name, found: findings.length, decision: outcome('Imported', inspection, how), findings });
-  if (how === 'keep') result = await B.importZip(buffer, { keepWording: true });
-  open = null; await commit(result.brain); blink(); setView('brain');
+  const restored = how === 'keep' ? await readBackup(buffer, true) : result;
+  await restoreBackup(restored, current);
+  open = null; brain = restored.brain;
+  if (full) {
+    dealReview.setDeals(restored.deals);
+    dealGraph = dealIndex(restored.deals);
+  }
+  fail(''); draw(); blink(); setView(full && !files && restored.deals.length ? 'deals' : 'brain');
+  const inspection = { findings, wording: findings.filter(f => f.check === 'instruction').length };
+  await T.record({ source: 'import', title: contents, origin: file.name, found: findings.length, decision: outcome('Imported', inspection, how), findings });
+
 }
 
 async function scanBrain() {
@@ -509,11 +524,18 @@ $('new-note').addEventListener('click', () => {
   if (paths().length) newNote();
   else $('start-own').click();
 });
-$('export').addEventListener('click', () => download(B.exportZip(brain), 'kobo-brain.zip'));
+async function exportWorkspace() {
+  try { await downloadBackup(); } catch { fail('Could not export the backup. Try again.'); }
+}
+$('export').addEventListener('click', exportWorkspace);
 setupDrive($('drive'), $('drive-status'), $('sheet'));
 setupClaude($('claude'), $('sheet'), () => brain);
+$('welcome-restore').addEventListener('click', () => $('import-file').click());
 $('import').addEventListener('click', () => $('import-file').click());
-$('import-file').addEventListener('change', (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) importFile(file); });
+$('import-file').addEventListener('change', (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) importFile(file).catch(err => {
+  const messages = { workspace_changed: 'Your workspace changed during import. Open the backup again.', no_markdown_found: 'No Markdown files found in that ZIP.', brain_full: 'This archive exceeds the 200-file Brain limit.', zip_too_large: 'That ZIP is too large.', duplicate_path: 'Two files have the same path.' };
+  fail(messages[err.message] || 'Could not restore this ZIP. Check the file and available browser storage.');
+}); });
 $('folder-input').addEventListener('change', (e) => { const list = F.fromInput(e.target.files); const first = e.target.files[0]; const name = first && first.webkitRelativePath ? first.webkitRelativePath.split('/')[0] : 'Folder'; e.target.value = ''; if (list.length) folderScan(list, name); });
 $('update-extension').addEventListener('click', () => showUpdates($('sheet')));
 $('feedback').addEventListener('click', () => {

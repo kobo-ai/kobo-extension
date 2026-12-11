@@ -17,7 +17,7 @@
     <ul class="files" id="files" aria-label="Files in this brain"></ul>
     <div class="stack">
       <button class="btn primary" id="new-note" type="button">+ New note</button>
-      <div class="row2"><button class="btn" id="export" type="button">Export Brain notes</button><button class="btn" id="import" type="button">Import Brain notes</button></div>
+      <div class="row2"><button class="btn" id="export" type="button" title="Save Brain pages, deals and their sources in one ZIP">Export backup</button><button class="btn" id="import" type="button">Import backup</button></div>
       <button class="btn" id="claude" type="button">Connect Claude</button>
       <button class="btn" id="drive" type="button" hidden>Google Drive sync</button>
       <p class="muted" id="drive-status" role="status" hidden></p>
@@ -53,7 +53,7 @@
         <div class="choices">
           <button class="choice-card" id="see-demo" type="button"><b>Explore a sample</b><span>Browse a sample seed fund.</span></button>
           <button class="choice-card" id="start-own" type="button"><b>Create a brain</b><span>Start with your company notes.</span></button>
-        </div><button class="quiet" id="start-deal" type="button">Review a deal</button></div>
+        </div><button class="quiet" id="start-deal" type="button">Review a deal</button> · <button class="quiet" id="welcome-restore" type="button">Restore backup</button></div>
     </div>
     <div class="overlay" id="kickoff" hidden>
       <form class="sheet" id="kick-form">

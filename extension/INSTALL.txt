@@ -1,4 +1,4 @@
-KOBO Brain 0.7.2 — test build (not from the Chrome Web Store)
+KOBO Brain 0.7.3 — test build (not from the Chrome Web Store)
 
 This beta is available for personal and internal business evaluation under the included LICENSE.
 
@@ -19,7 +19,7 @@ Use
 - Click “Connect Claude” in the sidebar. Select Brain pages and deals, click “Connect and download,” and open KOBO Workspace.mcpb in Claude Desktop. Edits update the same file. “Advanced” offers a custom folder.
 - Export for Claude or ChatGPT downloads a text brief for a single deal.
 - Trust > "Try a sample" shows the scan finding hidden text. "Scan a folder" checks .md, .txt, .html and .docx files of a folder you pick.
-- "Export Brain notes" saves your Brain pages as Markdown. Deal records and their sources are separate.
+- "Export backup" saves Brain pages, deals and sources in kobo-backup.zip. Choose "Import backup" to restore them together. Older notes-only ZIPs import without changing your deals.
 
 Data
 Your brain stays local by default. In Drive-enabled builds, choose Google Drive sync to send a reading copy to your Google account.

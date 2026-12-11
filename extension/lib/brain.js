@@ -1,6 +1,6 @@
 // KOBO Brain data: linked Markdown files kept in chrome.storage.local.
 // Same shape as the KOBO Claude skill, so a brain moves between them as a zip.
-const KEY = 'kobo.brain';
+export const BRAIN_KEY = 'kobo.brain';
 const SEGMENT = '[A-Za-z0-9][A-Za-z0-9._-]{0,79}';
 export const PATH = new RegExp(`^(?:${SEGMENT}/){0,3}${SEGMENT}\\.md$`);
 const LINK = /\[\[([^\[\]|#\n]{1,323})(?:[|#][^\[\]\n]{0,120})?\]\]/g;
@@ -20,21 +20,21 @@ import { scanText } from './scan.js';
 
 // ---- storage ---------------------------------------------------------
 export async function load() {
-  const got = await chrome.storage.local.get(KEY);
-  const brain = got[KEY];
+  const got = await chrome.storage.local.get(BRAIN_KEY);
+  const brain = got[BRAIN_KEY];
   return brain && brain.files ? brain : { files: {}, company: '' };
 }
 async function write(brain) {
   rebuildReadme(brain);
-  await chrome.storage.local.set({ [KEY]: brain });
+  await chrome.storage.local.set({ [BRAIN_KEY]: brain });
   return brain;
 }
-export function save(brain) { return navigator.locks.request(KEY, () => write(brain)); }
-export function reset() { return navigator.locks.request(KEY, () => chrome.storage.local.remove(KEY)); }
+export function save(brain) { return navigator.locks.request(BRAIN_KEY, () => write(brain)); }
+export function reset() { return navigator.locks.request(BRAIN_KEY, () => chrome.storage.local.remove(BRAIN_KEY)); }
 
 // Captures and graph edits can arrive from different extension tabs.
 export function changeBrain(edit) {
-  return navigator.locks.request(KEY, async () => {
+  return navigator.locks.request(BRAIN_KEY, async () => {
     const next = await load();
     const result = edit(next);
     await write(next);
@@ -290,9 +290,9 @@ export function capture(brain, { type, title, text, url, pageTitle, links, scan,
 const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
 function crc32(bytes) { let c = 0xffffffff; for (let i = 0; i < bytes.length; i++) c = CRC[(c ^ bytes[i]) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 
-export function exportZip(brain, folder = 'KOBO Brain') {
+export function exportZip(brain, folder = 'KOBO Brain', extraEntries = []) {
   const entries = Object.keys(brain.files).sort().map((path) => ({ name: encoder.encode(`${folder}/${path}`), data: encoder.encode(brain.files[path].text) }));
-  return writeZip(entries);
+  return writeZip([...entries, ...extraEntries]);
 }
 
 export function writeZip(entries) {
@@ -376,6 +376,10 @@ export async function zipEntries(buffer, want, limit = 2000) {
  */
 export async function importZip(buffer, { keepWording = false } = {}) {
   const entries = await zipEntries(buffer, name => name.endsWith('.md') && !name.startsWith('__MACOSX/'));
+  return importMarkdown(entries, { keepWording });
+}
+
+export function importMarkdown(entries, { keepWording = false, company, allowEmpty = false } = {}) {
   const decoder = new TextDecoder('utf-8');
   const texts = entries.map(([name, data]) => [name, decoder.decode(data)]);
   // Drop one shared top folder ("KOBO Brain/", "brain/").
@@ -392,10 +396,10 @@ export async function importZip(buffer, { keepWording = false } = {}) {
     const findings = put(brain, path, text, 'import', keepWording);
     if (findings.length) found.push({ path, findings });
   }
-  if (!Object.keys(brain.files).length) throw new Error('no_markdown_found');
+  if (!allowEmpty && !Object.keys(brain.files).length) throw new Error('no_markdown_found');
   const readme = texts.find(([name]) => (prefix ? name.slice(prefix.length) : name) === 'README.md');
   const title = /^#\s+(.+?)\s+brain\s*$/m.exec(readme ? readme[1] : '');
-  brain.company = title ? scanText(title[1]).text.replace(/[\[\]<>]/g, '').slice(0, 80) : '';
+  brain.company = company ?? (title ? scanText(title[1]).text.replace(/[\[\]<>]/g, '').slice(0, 80) : '');
   rebuildReadme(brain);
   return { brain, found };
 }

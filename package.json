@@ -1,6 +1,6 @@
 {
   "name": "kobo-brain-extension",
-  "version": "0.7.2",
+  "version": "0.7.3",
   "private": true,
   "description": "KOBO Brain Chrome extension: company brain as graph and wiki, with a hidden-text scanner. Runs locally.",
   "scripts": {
@@ -11,7 +11,7 @@
     "test:corpus": "node tests/corpus/corpus.test.js && node tests/corpus/wording.mjs && node tests/corpus/wording-heldout.mjs",
     "test:day": "node tests/combined/tester-day.js",
     "test:roundtrip": "node tests/combined/round-trip.js",
-    "test": "npm run test:scan && npm run test:page && npm run test:handover && npm run test:e2e && npm run test:corpus && npm run test:day && npm run test:feedback && npm run test:drive && npm run test:deals && npm run test:topics && npm run test:updates",
+    "test": "npm run test:scan && npm run test:page && npm run test:handover && npm run test:e2e && npm run test:corpus && npm run test:day && npm run test:feedback && npm run test:drive && npm run test:deals && npm run test:topics && npm run test:updates && npm run test:backup",
     "package": "python3 scripts/package.py",
     "test:feedback": "node tests/feedback.test.js",
     "test:deals": "node tests/deals.test.js && node tests/managed-deal.test.js",
@@ -20,7 +20,8 @@
     "test:drive": "node tests/drive.test.js",
     "package:drive-pilot": "python3 scripts/package.py --drive-pilot",
     "package:store-draft": "python3 scripts/package.py --web-store draft",
-    "package:store-release": "python3 scripts/package.py --web-store release"
+    "package:store-release": "python3 scripts/package.py --web-store release",
+    "test:backup": "node tests/backup.test.js"
   },
   "devDependencies": {
     "playwright": "^1.63.0"
