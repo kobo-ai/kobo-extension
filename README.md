@@ -2,6 +2,11 @@
 
 KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Open the graph to explore relationships or use the wiki to search, edit, and follow a quote back to its source. The optional Claude Desktop connector reads your Brain pages and deals from one live local workspace.
 
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/kobo-walkthrough.png">
+  <img src="docs/media/kobo-walkthrough.gif" alt="KOBO Brain walkthrough. Lumen Grid moves from First call to Diligence. Its deal page links to pilot results showing an 18% drop in peak demand.">
+</picture>
+
 KOBO Now LLC licenses this beta for personal and internal business evaluation. Production use, resale, and hosted services require separate written permission. [Beta evaluation license](LICENSE)
 
 ## Install in Chrome
