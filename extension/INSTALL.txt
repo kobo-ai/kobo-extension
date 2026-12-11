@@ -1,4 +1,6 @@
-KOBO Brain 0.7.1 — test build (not from the Chrome Web Store)
+KOBO Brain 0.7.2 — test build (not from the Chrome Web Store)
+
+This beta is available for personal and internal business evaluation under the included LICENSE.
 
 Install
 1. Unzip this folder somewhere you will keep it.

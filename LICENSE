@@ -1,8 +1,18 @@
-Copyright (c) 2026 KOBO (company in formation). All rights reserved.
+KOBO Brain Beta Evaluation License
 
-This software and its source code are proprietary and confidential.
-No part of it may be copied, modified, distributed, sublicensed or used,
-in whole or in part, without prior written permission of the copyright holder.
+Copyright © 2026 KOBO Now LLC. All rights reserved.
 
-The bundled fonts (Inter, Space Grotesk, JetBrains Mono) are not covered by this
-notice. They are licensed under the SIL Open Font License 1.1; see extension/fonts/.
+1. Evaluation permission
+KOBO Now LLC grants you a royalty-free, nonexclusive, nontransferable license to download, install, run, and make copies of KOBO Brain and its accompanying KOBO connectors solely as reasonably necessary to evaluate them. You may evaluate them for yourself or internally for your organization, including with your own business workflows and data. You may inspect the code for that purpose. This permission covers beta versions distributed with these terms.
+
+2. Commercial rights
+Resale, sublicensing, redistribution, offering the software to others as a hosted or managed service, distributing modified versions, incorporating KOBO code into another product, and ongoing production use require separate written permission from KOBO Now LLC. Keep all copyright and license notices with permitted copies. These terms preserve rights granted by applicable law and by GitHub’s terms for content hosted on its platform.
+
+3. Ownership and third-party materials
+KOBO Now LLC and its licensors retain their rights in the software. You retain your rights in your notes, deal records, and other content. This license grants no trademark rights. Third-party components remain subject to their own licenses, including the SIL Open Font License notices supplied with the bundled fonts.
+
+4. End of evaluation
+You may end the evaluation at any time. KOBO Now LLC may end it by notice. When the evaluation ends, stop using the software and delete your copies, unless KOBO Now LLC has authorized continued use. You may retain and export your own content.
+
+5. Beta software
+The software is provided as is, without warranties of any kind, to the extent permitted by law. To the extent permitted by law, KOBO Now LLC and its licensors exclude liability for indirect or consequential damages arising from its use. Nothing in these terms limits rights or liability that applicable law makes mandatory.

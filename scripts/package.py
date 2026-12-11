@@ -91,6 +91,7 @@ chrome_zip = OUT / ('kobo-drive-pilot.zip' if args.drive_pilot else 'kobo-extens
 if args.web_store:
     chrome_zip = OUT / ('kobo-store-first-upload.zip' if args.web_store == 'draft' else 'kobo-store-release.zip')
 with ZipFile(chrome_zip, 'w', ZIP_DEFLATED) as archive:
+    archive.write(ROOT / 'LICENSE', 'LICENSE' if args.web_store else 'kobo-extension/LICENSE')
     for file in sorted(extension.rglob('*')):
         if file.is_file() and not any(part.startswith('.') for part in file.relative_to(extension).parts):
             name = file.relative_to(extension).as_posix()

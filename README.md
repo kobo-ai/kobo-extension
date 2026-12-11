@@ -2,11 +2,15 @@
 
 KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Open the graph to explore relationships or use the wiki to search, edit, and follow a quote back to its source. The optional Claude Desktop connector reads your Brain pages and deals from one live local workspace.
 
+KOBO Now LLC licenses this beta for personal and internal business evaluation. Production use, resale, and hosted services require separate written permission. [Beta evaluation license](LICENSE)
+
 ## Install in Chrome
 
-1. Download the [Chrome extension ZIP](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-extension.zip).
+1. Download **kobo-extension.zip** from the newest [KOBO Brain beta release](https://github.com/verun-ai/kobo-extension/releases).
 2. Unzip it somewhere permanent. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose the extracted folder containing `manifest.json`. From a source checkout, choose `extension/`.
 3. Pin **KOBO Brain** and open it. Create a brain or explore the example company.
+
+For step-by-step help, paste the [KOBO setup prompt](docs/claude-setup-prompt.txt) into Claude.
 
 **Updating a test install** — Open **Update extension** at the bottom of the KOBO sidebar (under **Library** on small screens). Download the matching ZIP from the [team builds](https://github.com/verun-ai/kobo-extension/releases), unzip it, and copy its contents into the folder you originally loaded. Choose **Reload extension** and reopen KOBO. For older builds, use **Reload** on KOBO’s card in the browser’s extensions page. Keeping the same folder and edition preserves your notes and deals.
 
@@ -57,7 +61,7 @@ Claude Desktop requires local UV extension support. First launch needs internet 
 
 ### Let Claude edit a folder
 
-For editable Markdown files, choose **Export Brain notes** in Chrome and unzip the brain. Open the [folder connector](https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-brain.mcpb), choose the folder containing `README.md`, and turn on **Allow writing notes**. This optional connector supports up to 200 pages and 64 MB of text. To bring edits back into Chrome, zip the folder and import it. If both copies changed, reconcile the files before replacing either copy.
+For editable Markdown files, choose **Export Brain notes** in Chrome and unzip the brain. Open **kobo-brain.mcpb** from the [beta release assets](https://github.com/verun-ai/kobo-extension/releases), choose the folder containing `README.md`, and turn on **Allow writing notes**. This optional connector supports up to 200 pages and 64 MB of text. To bring edits back into Chrome, zip the folder and import it. If both copies changed, reconcile the files before replacing either copy.
 
 ## Scanner coverage
 

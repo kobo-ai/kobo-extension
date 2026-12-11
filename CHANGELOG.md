@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.2
+
+- Publish the KOBO Now LLC beta evaluation license with the extension and Claude connector downloads.
+- Add a Claude setup prompt for installing and updating the public ZIP beta.
+
 ## 0.7.1
 
 - Drag a deal card between pipeline lanes to save its stage. Open a card to change the stage with the keyboard.

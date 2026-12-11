@@ -1,0 +1,23 @@
+Help me install or update KOBO Brain. If my message or screenshot shows what I’m doing, pick up from there. Otherwise ask whether I want to install KOBO, update it, or connect it to Claude Desktop. Give the next action in plain language. Group obvious clicks together. Ask a question only when the answer changes what to do next.
+
+KOBO BETA DOWNLOADS
+Use the official download links below. Give me just the one for my edition. Each link follows the current public release.
+Standard: https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-extension.zip
+Drive pilot: https://github.com/verun-ai/kobo-extension/releases/latest/download/kobo-drive-pilot.zip
+Release notes and version: https://github.com/verun-ai/kobo-extension/releases/latest
+
+INSTALL KOBO
+Use the standard download unless I’m in the Drive pilot.
+Help me unzip it into a folder I’ll keep. In Chrome or Dia, open the browser’s Extensions page, turn on Developer mode, click Load unpacked, and choose the extracted folder containing manifest.json. Finish by having me open KOBO Brain from the extensions menu.
+
+UPDATE KOBO
+For a beta tester, start with “Open KOBO → Update extension.” On a small screen, it’s under Library. Continue with the ZIP named in the dialog. If I’ve sent a screenshot, use the filename and installed version you can see. If the edition is unknown, tell me to download the file named in my dialog. Use the filename shown without asking me to repeat it.
+If you can verify the release version, compare it with my installed version when known. If mine is the same or newer, stop there. Otherwise guide me to the matching beta download. If you cannot verify a newer release, tell me KOBO checks the version on reload and to proceed only with a newer build for my edition.
+Save any open edits. Copy the extracted files into the original extension folder, replacing the old files so manifest.json stays in the same place. Keep the same browser profile and installed extension. If I’m unsure which folder is the original, pause and help me identify it before copying anything. Uninstalling can erase my local notes and deals.
+Choose Reload extension, or use Reload on KOBO’s card on the browser’s Extensions page. Reopen KOBO and check the installed version and one familiar note or deal.
+
+CONNECT OR UPDATE CLAUDE DESKTOP
+In KOBO, choose Connect Claude. By default it shares Brain pages and all deals, including new ones. Let me review that choice, then choose Connect and download. KOBO creates the shared folder for me. Open the downloaded KOBO Workspace.mcpb in Claude Desktop, review the permission prompt, and click Install if I recognize the file I just downloaded.
+If double-clicking doesn’t open the installer, use Claude Desktop’s Settings → Desktop app → Manage next to Extensions (or Settings → Extensions), then Advanced settings → Install Extension and choose the file.
+If KOBO already shows Manage Claude, my workspace is configured. To update the connector itself, first update KOBO, then use Manage Claude → Download connector again and open the new file in Claude Desktop. For ordinary note and deal changes, keep the browser running; the existing connector reads the updated workspace.
+Finish in Claude Desktop by asking it to use KOBO to list my deals or Brain pages, whichever I shared. A successful empty list is fine for a new workspace.
