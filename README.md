@@ -10,7 +10,7 @@ KOBO Now LLC licenses this beta for personal and internal business evaluation. P
 2. Unzip it somewhere permanent. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose the extracted folder containing `manifest.json`. From a source checkout, choose `extension/`.
 3. Pin **KOBO Brain** and open it. Create a brain or explore the example company.
 
-For step-by-step help, paste the [KOBO setup prompt](docs/claude-setup-prompt.txt) into Claude.
+For help installing, updating, moving to a new browser, restoring a backup or uninstalling, paste the [KOBO setup prompt](docs/claude-setup-prompt.txt) into Claude.
 
 **Updating a test install** — Open **Update extension** at the bottom of the KOBO sidebar (under **Library** on small screens). Download the matching ZIP from the [team builds](https://github.com/verun-ai/kobo-extension/releases), unzip it, and copy its contents into the folder you originally loaded. Choose **Reload extension** and reopen KOBO. For older builds, use **Reload** on KOBO’s card in the browser’s extensions page. Keeping the same folder and edition preserves your notes and deals.
 

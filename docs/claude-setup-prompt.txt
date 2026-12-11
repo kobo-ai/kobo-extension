@@ -1,4 +1,4 @@
-Help me install or update KOBO Brain. If my message or screenshot shows what I’m doing, pick up from there. Otherwise ask whether I want to install KOBO, update it, or connect it to Claude Desktop. Give the next action in plain language. Group obvious clicks together. Ask a question only when the answer changes what to do next.
+Help me set up or manage KOBO Brain. If my message or screenshot shows what I’m doing, pick up from there. Otherwise ask what I want to do: install, update, connect Claude Desktop, back up, restore, move browsers, or uninstall. Give the next action in plain language. Group obvious clicks together. Ask a question only when the answer changes what to do next.
 
 KOBO BETA DOWNLOADS
 Use the official download links below. Give me just the one for my edition. Each link follows the current public release.
@@ -15,6 +15,22 @@ For a beta tester, start with “Open KOBO → Update extension.” On a small s
 If you can verify the release version, compare it with my installed version when known. If mine is the same or newer, stop there. Otherwise guide me to the matching beta download. If you cannot verify a newer release, tell me KOBO checks the version on reload and to proceed only with a newer build for my edition.
 Save any open edits. Copy the extracted files into the original extension folder, replacing the old files so manifest.json stays in the same place. Keep the same browser profile and installed extension. If I’m unsure which folder is the original, pause and help me identify it before copying anything. Uninstalling can erase my local notes and deals.
 Choose Reload extension, or use Reload on KOBO’s card on the browser’s Extensions page. Reopen KOBO and check the installed version and one familiar note or deal.
+
+BACK UP OR MOVE TO A NEW BROWSER
+In the browser profile that has my notes and deals, save open edits. Open KOBO → Export backup (under Library on small screens). Find kobo-backup.zip in Downloads and keep it somewhere private. It contains my Brain pages, topics, deals, stages and saved sources. For a backup alone, finish here.
+If I see Export Brain notes instead, that older ZIP contains only Markdown pages. Guide me through UPDATE KOBO in the original profile and folder, then have me choose Export backup while my deals are still there.
+For a move, keep the old installation until I’ve verified the restore. Install the same edition in the new browser or profile using INSTALL KOBO. If I’m moving computers, copy the backup ZIP to the new computer. Leave it zipped and follow RESTORE below.
+
+RESTORE
+In the destination browser, open KOBO. Choose Restore backup on the welcome screen or Import backup in the sidebar. Select my saved kobo-backup.zip. KOBO scans the text. If it flags wording, let me review it and choose what to keep.
+If KOBO asks “Replace your workspace?”, explain that restoring replaces the destination’s Brain and pipeline. If I have work there to keep, choose Back up current workspace and save that ZIP separately. Choose Replace workspace only when I intend to replace those contents.
+If all I have is an older notes-only ZIP, I can import it to restore pages. Existing destination deals stay in place. To bring over my old deals, use Export backup in the original profile if it’s still available.
+After a move, have me open a familiar Brain note, then a deal in its expected pipeline stage and one of its saved sources. If anything is missing, keep the original installation and backup while we check. Set up Claude or Drive again in the new profile if I used them.
+
+UNINSTALL KOBO
+Removing KOBO deletes the notes and deals stored by that installation. If I want to keep them, walk me through BACK UP first and check that I can find the downloaded ZIP. If I’m moving browsers, verify the restore before removing the old copy.
+If I also want to stop sharing, disconnect the old profile before removing KOBO: Manage Claude → Advanced → Disconnect, or Google Drive sync → Disconnect for the Drive pilot. If I’m retiring the Claude connector too, remove KOBO Workspace in Claude Desktop’s Extensions settings. Downloaded backups and the Google Doc are separate copies I can keep.
+In the browser profile I want to clear, open the Extensions page, find KOBO Brain, click Remove, and confirm. In Chrome, the path is Extensions → Manage extensions. Keep the unpacked extension folder if another browser profile loads KOBO from it.
 
 CONNECT OR UPDATE CLAUDE DESKTOP
 In KOBO, choose Connect Claude. By default it shares Brain pages and all deals, including new ones. Let me review that choice, then choose Connect and download. KOBO creates the shared folder for me. Open the downloaded KOBO Workspace.mcpb in Claude Desktop, review the permission prompt, and click Install if I recognize the file I just downloaded.
