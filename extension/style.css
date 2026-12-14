@@ -321,3 +321,9 @@ dialog.sheet::backdrop { background: rgb(25 60 41 / 24%); }
 #shortcut-access details { margin-top: 1rem; }
 #shortcut-access summary { cursor: pointer; }
 #access-status:empty { display: none; }
+
+.scan-groups { margin-block: 1.5rem; }
+.scan-group { display: flex; justify-content: space-between; align-items: center; gap: .75rem; border-bottom: 1px solid var(--line); padding: .6rem 0; overflow-wrap: anywhere; }
+.remove-choices { max-height: 40vh; overflow-y: auto; }
+.remove-choices label { display: flex; align-items: baseline; gap: .6rem; padding: .4rem; overflow-wrap: anywhere; }
+.remove-pages { color: #922b24; }

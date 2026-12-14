@@ -209,6 +209,54 @@ const HOSTILE = { text: 'Northwind Capital confirmed a second call <img src=x on
   ok('text file: instruction line out, rest kept', /Plain memo/.test(memo.text) && /Second line stays/.test(memo.text) && !/Ignore all/.test(memo.text));
   ok('folder documents link to known names', /\[\[people\/zed\]\]/.test((docs.find(([p]) => /notes/.test(p)) || [, { text: '' }])[1].text));
   ok('folder scan logged', s['kobo.trustlog'].some((e) => e.source === 'folder' && e.found >= 5));
+  ok('scan groups pages by import and retains nested filenames', new Set(docs.map(([, file]) => file.folderScan.id)).size === 1 &&
+    contract.folderScan.name === 'Deal room' && contract.folderScan.relativePath === 'contracts/contract.docx');
+  await page.evaluate(async () => {
+    const B = await import('./lib/brain.js');
+    await B.changeBrain(next => {
+      B.addDocument(next, { name: 'memo.txt', text: 'Different folder, same name.', folderScan: { name: 'Deal room', at: Date.now(), id: crypto.randomUUID() } });
+      B.addDocument(next, { name: 'legacy.txt', text: 'Imported by an older version.' });
+      B.linkTopic(next, 'Research docs', ['documents/contract.md', 'documents/memo.md']);
+      B.setText(next, 'notes/test-reference.md', 'See [[documents/contract|the signed copy]].');
+    });
+  });
+  await page.locator('.node[aria-label="Open documents/contract.md"]').dispatchEvent('click');
+  await page.click('#delete-page');
+  const dialog = page.locator('#sheet dialog');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
+  ok('cancel keeps the reviewed page', !!(await store(page))['kobo.brain'].files['documents/contract.md']);
+  await page.click('#delete-page');
+  await dialog.getByRole('button', { name: 'Delete page' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  let remaining = (await store(page))['kobo.brain'].files;
+  ok('deleting a dot removes its page, index link and topic membership', !remaining['documents/contract.md'] &&
+    !remaining['README.md'].text.includes('[[documents/contract]]') && !remaining['topics/research-docs.md'].text.includes('contract') &&
+    remaining['notes/test-reference.md'].text === 'See the signed copy.');
+  await page.click('.seg button[data-view=trust]');
+  const scanGroup = page.locator('.scan-group').filter({ hasText: '3 pages' });
+  await scanGroup.getByRole('button', { name: 'Review pages' }).click();
+  await dialog.getByLabel('notes.md', { exact: true }).uncheck();
+  await dialog.getByRole('button', { name: 'Delete 2 pages' }).click();
+  await dialog.waitFor({ state: 'hidden' });
+  remaining = (await store(page))['kobo.brain'].files;
+  ok('folder deletion preserves unchecked pages and a same-named scan', !remaining['documents/memo.md'] && !remaining['documents/page.md'] &&
+    !!remaining['documents/notes.md'] && !!remaining['documents/memo-2.md'] && !!remaining['documents/legacy.md']);
+  const diskText = await page.evaluate(async () => {
+    const folder = await (await navigator.storage.getDirectory()).getDirectoryHandle('Deal room');
+    return (await (await folder.getFileHandle('memo.txt')).getFile()).text();
+  });
+  ok('folder deletion leaves the original on disk', diskText.startsWith('Plain memo.'));
+  await page.locator('.scan-group').filter({ hasText: 'Earlier folder scans' }).getByRole('button').click();
+  ok('earlier scans require explicit page selection', await dialog.getByRole('button', { name: 'Delete 0 pages' }).isDisabled());
+  await dialog.getByRole('checkbox').check();
+  await page.evaluate(async () => {
+    const B = await import('./lib/brain.js');
+    await B.changeBrain(next => B.setText(next, 'documents/legacy.md', 'Edited in another tab.'));
+  });
+  await dialog.getByRole('button', { name: 'Delete 1 page' }).click();
+  await dialog.getByRole('alert').getByText(/review them again/i).waitFor();
+  ok('a concurrent edit prevents stale deletion', (await store(page))['kobo.brain'].files['documents/legacy.md'].text === 'Edited in another tab.');
+  await dialog.getByRole('button', { name: 'Cancel' }).click();
   // 16 kick-off (own brain)
   await page.click('#reset'); await page.click('#reset'); await page.waitForSelector('#welcome:not([hidden])');
   await page.click('#start-own'); await page.waitForSelector('#kickoff:not([hidden])'); await page.screenshot({ path: out('08-kickoff.png') });

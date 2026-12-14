@@ -1,3 +1,4 @@
+import { confirmPageRemoval, scannedFolders } from './lib/page-removal.js';
 import { downloadBackup, readBackup, restoreBackup, snapshot } from './lib/backup.js';
 import { dealPath, dealIndex, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
 import { DEALS_KEY, currentStage, stageSummary, loadDeals, readDeals } from './lib/deals.js';
@@ -181,6 +182,7 @@ function trustBadge(file) {
 function renderWiki() {
   const host = $('wiki'); const file = open && brain.files[open];
   $('tools-wiki').hidden = view !== 'wiki' || !file;
+  $('delete-page').hidden = !file || open === 'README.md' || editing;
   $('edit').textContent = editing ? 'Cancel edit' : 'Edit';
   if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Open a library item or a Brain node.' }))); return; }
   const inner = el('div', { class: 'wiki-in' });
@@ -229,12 +231,18 @@ async function commit(next, { highlight = null } = {}) { ownWrites++; brain = aw
 
 // ---- writes: every one of them goes through review() and then the gate in brain.js --------
 async function saveEdit(text) {
-  const path = open; const inspection = T.inspect(text);
+  const path = open; const expected = brain.files[path]; const inspection = T.inspect(text);
   const how = await review({ title: 'Saving your edit', subject: path, checks: inspection.checks, findings: inspection.findings });
   if (!how) return;
-  B.setText(brain, path, text, 'edit', how === 'keep');
+  try {
+    const saved = await B.changeBrain(next => {
+      if (!B.samePage(next.files[path], expected)) throw new Error('This page changed. Reopen it before editing.');
+      B.setText(next, path, text, 'edit', how === 'keep');
+    });
+    brain = saved.brain;
+  } catch (err) { fail(err.message); return; }
   await T.record({ source: 'edit', title: path, found: inspection.findings.length, decision: outcome('Saved', inspection, how), findings: inspection.findings });
-  editing = false; await commit(brain, { highlight: path }); blink();
+  editing = false; draw({ highlight: path }); blink();
 }
 
 function newNote(preset = {}) {
@@ -266,9 +274,10 @@ function newNote(preset = {}) {
     const removed = inspection.findings.length - (how === 'keep' ? inspection.wording : 0);
     if (!how || !body.trim()) return;
     try {
-      const path = B.capture(brain, { type: values.type, title: values.title, text: body, scan: { removed, kept: how === 'keep' }, keepWording: how === 'keep' });
+      const saved = await B.changeBrain(next => B.capture(next, { type: values.type, title: values.title, text: body, scan: { removed, kept: how === 'keep' }, keepWording: how === 'keep' }));
+      const path = saved.result; brain = saved.brain;
       await T.record({ source: 'note', title: B.display(path), found: inspection.findings.length, decision: outcome('Saved', inspection, how), findings: inspection.findings });
-      await commit(brain, { highlight: path }); blink(); openWiki(path);
+      draw({ highlight: path }); blink(); openWiki(path);
     } catch (err) { fail(err.message === 'brain_full' ? 'This brain has reached 200 files. Export it and start a new one.' : 'That could not be saved. Nothing was changed.'); }
   } }, { label: 'Cancel', run: (shut) => shut() }] });
   title.focus();
@@ -318,23 +327,40 @@ async function importFile(file) {
 
 async function scanBrain() {
   if (!paths().length) return;
+  const reviewed = structuredClone(brain.files);
   const found = T.rescan(brain);
   const findings = found.flatMap((f) => f.inspection.findings.map((x) => ({ ...x, label: `${f.path} · ${x.label}` })));
   const linked = found.length ? el('p', { class: 'muted', text: 'Pages that link to the affected files: ' + ([...new Set(found.flatMap((f) => B.backlinks(brain, f.path).map((b) => b.path)))].filter((p) => p !== 'README.md').map(B.display).join(', ') || 'none') + '.' }) : null;
   const count = paths().length - 1;
   const how = await review({ title: 'Scanning the whole brain', subject: plural(count, 'file'), checks: T.summarize(found.map((f) => f.inspection)), findings, saveLabel: `Remove from ${plural(found.length, 'file')}`, cancelLabel: 'Leave as is', extra: linked });
-  if (how) for (const p of paths()) if (p !== 'README.md') B.setText(brain, p, brain.files[p].text, 'brain scan', how === 'keep');
+  if (how) {
+    try {
+      const saved = await B.changeBrain(next => {
+        for (const [path, file] of Object.entries(reviewed)) {
+          if (path === 'README.md') continue;
+          if (!B.samePage(next.files[path], file)) throw new Error('The Brain changed. Scan it again.');
+          B.setText(next, path, file.text, 'brain scan', how === 'keep');
+        }
+      });
+      brain = saved.brain;
+    } catch (err) { fail(err.message); return; }
+  }
   const inspection = { findings, wording: findings.filter((f) => f.check === 'instruction').length };
   await T.record({ source: 'brain scan', title: plural(count, 'file'), found: findings.length, decision: !findings.length ? 'No hidden text found' : how ? outcome('Cleaned', inspection, how) : 'Left as is', findings });
-  await commit(brain); if (how) blink();
+  draw(); if (how) blink();
 }
 
 async function trySample() {
   const s = T.SAMPLE; const inspection = T.inspect(s.text, { hidden: s.hidden });
   const how = await review({ title: 'Sample: saving a passage with hidden text', subject: s.pageTitle, checks: inspection.checks, findings: inspection.findings });
   const removed = inspection.findings.length;
-  if (how) { const path = B.capture(brain, { type: 'note', title: s.title, text: inspection.text, url: s.url, pageTitle: s.pageTitle, scan: { removed } }); await T.record({ source: 'page', title: s.title, origin: 'sample', found: removed, decision: outcome('Saved', inspection, 'clean'), findings: inspection.findings, sample: true }); await commit(brain, { highlight: path }); blink(); }
-
+  if (!how) return;
+  const saved = await B.changeBrain(next => B.capture(next, { type: 'note', title: s.title, text: inspection.text,
+    url: s.url, pageTitle: s.pageTitle, scan: { removed } }));
+  brain = saved.brain;
+  await T.record({ source: 'page', title: s.title, origin: 'sample', found: removed,
+    decision: outcome('Saved', inspection, 'clean'), findings: inspection.findings, sample: true });
+  draw({ highlight: saved.result }); blink();
 }
 
 // ---- folder scan -----------------------------------------------------
@@ -376,13 +402,21 @@ function folderReport(report, name, findings) {
       ...(addable.some((x) => x.inspection.wording) ? [{ label: 'Add, keeping flagged wording', run: (shut) => add(shut, true) }] : []),
       { label: 'Close', run: (shut) => { shut(); if (view === 'trust') renderTrust(); } }] });
   async function add(shut, keepWording) {
-    shut(); let last = null;
-    if (!paths().length) brain = { files: {}, company: name.slice(0, 80) };
-    for (const item of addable) {
-      const kept = keepWording && item.inspection.wording > 0;
-      try { last = B.addDocument(brain, { name: item.name, relPath: item.path, text: kept ? item.textKept : item.text, removed: item.inspection.findings.length - (kept ? item.inspection.wording : 0), keepWording: kept }); } catch { break; }
-    }
-    await commit(brain, { highlight: last }); blink(); setView('brain');
+    shut();
+    const folderScan = { id: crypto.randomUUID(), name: name.slice(0, 255), at: Date.now() };
+    try {
+      const saved = await B.changeBrain(next => {
+        if (!Object.keys(next.files).length) next.company = name.slice(0, 80);
+        let last = null;
+        for (const item of addable) {
+          const kept = keepWording && item.inspection.wording > 0;
+          last = B.addDocument(next, { folderScan, name: item.name, relPath: item.path, text: kept ? item.textKept : item.text,
+            removed: item.inspection.findings.length - (kept ? item.inspection.wording : 0), keepWording: kept });
+        }
+        return last;
+      });
+      brain = saved.brain; draw({ highlight: saved.result }); blink(); setView('brain');
+    } catch (err) { fail(err.message === 'brain_full' ? 'Brain full. Free up space and scan again.' : err.message); }
   }
 }
 
@@ -401,6 +435,17 @@ async function pickFolder() {
 // Used by the automated tests, which cannot operate the system folder dialog.
 window.koboScanHandle = async (handle) => folderScan(await F.walk(handle), handle.name || 'Folder');
 
+function reviewRemoval(paths, group) {
+  confirmPageRemoval($('sheet'), brain, paths, group, async reviewed => {
+    const saved = await B.changeBrain(next => B.deletePages(next, reviewed));
+    brain = saved.brain;
+    if (view === 'wiki' && (!open || reviewed.has(open))) {
+      open = null; editing = false; graph.select(null); setView('brain', 'replace');
+    }
+    draw();
+  });
+}
+
 // ---- trust view ------------------------------------------------------
 async function renderTrust() {
   entries = await T.log();
@@ -411,6 +456,7 @@ async function renderTrust() {
     el('p', { text: 'Local rules check for hidden text and instructions aimed at AI.' }),
     el('div', { class: 'tiles' }, el('div', { class: 'tile' }, el('b', { text: String(count('scanned') + count('cleaned')) }), el('span', { text: 'files scanned' })), el('div', { class: 'tile cleaned' }, el('b', { text: String(count('cleaned')) }), el('span', { text: 'had hidden text removed' })), el('div', { class: 'tile' }, el('b', { text: String(count('unscanned')) }), el('span', { text: 'not scanned yet' }))),
     el('div', { class: 'row' }, el('button', { class: 'btn primary', id: 'scan-brain', type: 'button', onclick: scanBrain, ...(files.length ? {} : { disabled: '' }) }, 'Scan brain'), el('button', { class: 'btn', id: 'scan-folder', type: 'button', onclick: pickFolder }, 'Scan a folder'), el('button', { class: 'btn', id: 'try-sample', type: 'button', onclick: trySample }, 'Try a sample')),
+    scannedFolders(brain, reviewRemoval) || document.createDocumentFragment(),
     el('h4', { class: 'sec', text: 'Checks' }),
     el('ul', { class: 'chk-list is-static' }, ...T.CHECKS.map((c) => el('li', { class: 'chk is-ok' }, el('span', { class: 'chk-mark', text: '✓' }), el('span', { class: 'chk-label' }, el('b', { text: c.label }), el('small', { text: c.hint + (c.id === 'styling' ? ' · on web pages, copied page content, .html and .docx' : ' · on all text') })), el('span')))),
     el('p', { class: 'muted', text: '“Scanned” means the checks ran. They can miss new wording and text in images.' }),
@@ -450,6 +496,7 @@ $('library-menu').onclick = () => {
   toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
 };
 $('search').addEventListener('input', sidebar);
+$('delete-page').onclick = () => reviewRemoval([open]);
 $('edit').addEventListener('click', () => { editing = !editing; renderWiki(); });
 function paintTopicSelection() {
   const name = $('graph-topic').value.trim().toLowerCase();
@@ -627,7 +674,10 @@ chrome.storage.onChanged.addListener(async (changes, area) => {
   const before = new Set(paths());
   brain = await B.load();
   const added = paths().find((p) => !before.has(p) && p !== 'README.md');
-  if (open && !brain.files[open] && !dealGraph.pages.has(open)) open = null;
+  if (open && !brain.files[open] && !dealGraph.pages.has(open)) {
+    open = null; editing = false; graph.select(null);
+    if (view === 'wiki') setView('brain', 'replace');
+  }
   draw({ highlight: added || open });
   if (added) blink();
 });

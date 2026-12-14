@@ -13,8 +13,8 @@ export function snapshot() {
 export async function downloadBackup() {
   const state = await snapshot();
   const brain = state[BRAIN_KEY] || { files: {}, company: '' };
-  const pages = Object.fromEntries(Object.entries(brain.files).map(([path, { updated, scan }]) =>
-    [path, { updated, removed: scan?.removed || 0, kept: scan?.kept || 0 }]));
+  const pages = Object.fromEntries(Object.entries(brain.files).map(([path, { updated, scan, folderScan }]) =>
+    [path, { updated, folderScan, removed: scan?.removed || 0, kept: scan?.kept || 0 }]));
   const manifest = { format, company: brain.company, pages, deals: readDeals(state[DEALS_KEY]).map(deal => ({ ...deal, stage: currentStage(deal).id })) };
   const encoder = new TextEncoder();
   const entry = { name: encoder.encode(manifestPath), data: encoder.encode(JSON.stringify(manifest)) };
@@ -94,6 +94,14 @@ export async function readBackup(buffer, keepWording = false) {
   for (const [path, file] of Object.entries(result.brain.files)) {
     const meta = data.pages[path];
     requireValid(meta);
+    if (meta.folderScan !== undefined) {
+      const scan = meta.folderScan;
+      requireValid(path.startsWith('documents/') && object(scan) && typeof scan.id === 'string' &&
+        /^[a-f0-9-]{36}$/.test(scan.id) && count(scan.at) &&
+        typeof scan.name === 'string' && scan.name.length <= 255 &&
+        typeof scan.relativePath === 'string' && scan.relativePath.length <= 2048);
+      file.folderScan = { id: scan.id, at: scan.at, name: clean(scan.name, path), relativePath: clean(scan.relativePath, path) };
+    }
     if (count(meta.updated)) file.updated = meta.updated;
     file.scan.removed += meta.removed;
     file.scan.kept = Math.max(file.scan.kept || 0, meta.kept);

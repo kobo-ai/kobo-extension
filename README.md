@@ -70,6 +70,8 @@ Claude Desktop requires local UV extension support. First launch needs internet 
 
 For editable Markdown files, choose **Export backup** in Chrome and unzip it. The Markdown pages are in the **KOBO Brain** folder. Open **kobo-brain.mcpb** from the [beta release assets](https://github.com/verun-ai/kobo-extension/releases), choose the folder containing `README.md`, and turn on **Allow writing notes**. This optional connector supports up to 200 pages and 64 MB of text. To bring edits back into Chrome, zip just the **KOBO Brain** folder and import it. If both copies changed, reconcile the files before replacing either copy.
 
+To delete one Brain page, open its dot and choose **Delete page**. To remove pages from a folder import, open **Trust → Scanned folders → Review pages**, check the files, and confirm. KOBO removes its copies and their Brain links. Your original files stay on disk. Pages from older imports appear under **Earlier folder scans** when the original folder name is unavailable.
+
 ## Scanner coverage
 
 KOBO checks rendered selections, text, HTML, and Word documents for specific forms of hidden text, invisible characters, and wording addressed to an AI. If Chrome prevents page inspection, the capture form identifies the text-only fallback. On a folder scan, PDF and Excel files are listed without content inspection. The bundled held-out wording set flags 12 of 20 instruction-like examples and 1 of 20 ordinary sentences. Review the findings in context.

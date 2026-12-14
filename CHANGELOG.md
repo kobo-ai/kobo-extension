@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.0
+
+- Open a Brain dot and choose **Delete page** to remove the page and its links.
+- Under **Trust → Scanned folders**, review and delete pages from a folder import. Original files stay on disk.
+- New backups preserve folder names and relative paths. For older scans, select individual pages under **Earlier folder scans**.
+
 ## 0.8.0
 
 - Press the capture shortcut to save a selected quote or review a whole page with its source URL. Save to your Brain or a deal.

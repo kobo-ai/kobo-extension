@@ -45,6 +45,9 @@ async function run() {
       const B = await import('./lib/brain.js');
       const brain = { files: {}, company: 'North Fund' };
       B.capture(brain, { type: 'note', title: 'First meeting', text: 'Review the customer list.' });
+      const folderScan = { id: crypto.randomUUID(), name: 'Call notes', at: Date.now() };
+      const path = B.addDocument(brain, { name: 'call.md', relPath: 'calls/call.md', text: 'Initial notes.', folderScan });
+      B.setText(brain, path, 'Revised notes.');
       await B.save(brain);
     });
     const full = path.join(temp, 'full.zip');
@@ -58,6 +61,9 @@ async function run() {
     assert.deepEqual(restored['kobo.dealReviews'], [deal]);
     assert.equal(restored['kobo.brain'].company, 'North Fund');
     assert.match(restored['kobo.brain'].files['notes/first-meeting.md'].text, /customer list/);
+    const original = await src.evaluate(async () => (await chrome.storage.local.get('kobo.brain'))['kobo.brain'].files['documents/call.md']);
+    assert.equal(original.folderScan.relativePath, 'calls/call.md');
+    assert.deepEqual(restored['kobo.brain'].files['documents/call.md'].folderScan, original.folderScan);
     await dst.setInputFiles('#import-file', dealsOnly);
     await dst.getByRole('button', { name: 'Replace workspace', exact: true }).waitFor();
     await dst.getByRole('button', { name: 'Cancel', exact: true }).click();

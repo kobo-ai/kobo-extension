@@ -55,7 +55,7 @@ function put(brain, path, text, source = 'brain', keepWording = false) {
   const before = brain.files[path] && brain.files[path].scan ? brain.files[path].scan.removed || 0 : 0;
   const dropped = result.findings.filter((f) => !(keepWording && f.kind === 'instruction'));
   const keptBefore = brain.files[path] && brain.files[path].scan ? brain.files[path].scan.kept || 0 : 0;
-  brain.files[path] = { text: result.text, updated: Date.now(), scan: { at: Date.now(), removed: before + dropped.length, kept: keepWording ? result.findings.length - dropped.length : keptBefore, source } };
+  brain.files[path] = { ...brain.files[path], text: result.text, updated: Date.now(), scan: { at: Date.now(), removed: before + dropped.length, kept: keepWording ? result.findings.length - dropped.length : keptBefore, source } };
   return dropped;
 }
 
@@ -82,6 +82,41 @@ export function links(brain) {
   }
   return edges;
 }
+// Compare persisted fields directly because storage may reorder object keys.
+export function samePage(a, b) {
+  return !!a && !!b && a.text === b.text && a.updated === b.updated &&
+    a.folderScan?.id === b.folderScan?.id && a.scan?.at === b.scan?.at;
+}
+
+// A deletion acts on the exact pages the user reviewed, even if another tab edits the Brain.
+export function deletePages(brain, reviewed) {
+  const paths = new Set(reviewed.keys());
+  for (const [path, file] of reviewed) {
+    if (path === 'README.md' || !Object.hasOwn(brain.files, path) ||
+        !samePage(brain.files[path], file)) {
+      throw new Error('These pages changed. Review them again before deleting.');
+    }
+  }
+  for (const path of paths) delete brain.files[path];
+  for (const [path, file] of Object.entries(brain.files)) {
+    if (path === 'README.md') continue;
+    const topic = isTopic(path);
+    const lines = [];
+    for (const line of file.text.split('\n')) {
+      const member = topic && /^- \[\[([^\[\]|#]+)\]\]$/.exec(line);
+      if (member && paths.has(member[1].trim().replace(/\.md$/, '') + '.md')) continue;
+      lines.push(line.replace(LINK, (token, target) => {
+        const linked = target.trim().replace(/\.md$/, '') + '.md';
+        if (!paths.has(linked)) return token;
+        return token.slice(2, -2).split('|')[1] || display(linked);
+      }));
+    }
+    const text = lines.join('\n');
+    if (text !== file.text) { file.text = text; file.updated = Date.now(); }
+  }
+  rebuildReadme(brain);
+}
+
 export function stats(brain) {
   const paths = Object.keys(brain.files);
   const folders = new Set(paths.filter((p) => p.includes('/')).map((p) => p.split('/')[0]));
@@ -405,14 +440,15 @@ export function importMarkdown(entries, { keepWording = false, company, allowEmp
 }
 
 /** Add a checked document from a scanned folder as a page. `text` is the visible text; `removed` counts hidden pieces left out. */
-export function addDocument(brain, { name, relPath, text, removed = 0, keepWording = false }) {
+export function addDocument(brain, { name, relPath, text, folderScan, removed = 0, keepWording = false }) {
   const base = String(name).replace(/\.[a-z0-9]+$/i, '');
   let path = `documents/${slug(base)}.md`;
-  for (let n = 2; path in brain.files && n < 50; n++) path = `documents/${slug(base).slice(0, 56)}-${n}.md`;
+  for (let n = 2; path in brain.files; n++) path = `documents/${slug(base).slice(0, 56)}-${n}.md`;
   const origin = `[document: ${one(relPath || name, 160).replace(/[\[\]]/g, '')}, ${today()}]${scanTag({ removed, kept: keepWording })}`;
   const body = clean(text, 60_000).replace(/\[\[|\]\]/g, '');
   const related = suggest(brain, body.slice(0, 20_000), base).map((p) => `[[${p.replace(/\.md$/, '')}]]`);
   put(brain, path, [`# ${one(base, 120)}`, '', origin, '', body, '', ...(related.length ? ['## Links', related.join(' · '), ''] : [])].join('\n'), 'folder', keepWording);
+  if (folderScan) brain.files[path].folderScan = { ...folderScan, relativePath: one(relPath || name, 2048) };
   noteRemoved(brain, path, removed);
   rebuildReadme(brain);
   return path;
