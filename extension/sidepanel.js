@@ -1,3 +1,4 @@
+import { authorizeCaptureFrame } from './lib/inline-capture.js';
 import { downloadBackup } from './lib/backup.js';
 // KOBO Brain side panel: scan the marked passage, let the user decide and edit, then save.
 import { dealIndex, dealPath, sourcePath, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
@@ -10,6 +11,23 @@ import { categoryPicker, el, renderFile } from './lib/ui.js';
 import { playScan, settle, findingList, receipt } from './lib/scanview.js';
 
 const $ = (id) => document.getElementById(id);
+const embedded = window !== window.top;
+if (embedded) document.body.hidden = true;
+const inlineTab = embedded ? await authorizeCaptureFrame() : null;
+const shortcut = !embedded && location.search === '?shortcut';
+const ownTab = await chrome.tabs.getCurrent();
+const panelWindow = !ownTab && (await chrome.windows.getCurrent()).id;
+const sessionKey = embedded ? 'kobo.inline.' + inlineTab : shortcut ? 'kobo.capture.' + ownTab.id : panelWindow ? 'kobo.panel.' + panelWindow : null;
+let pendingKey = 'kobo.pending';
+let pendingStore = chrome.storage.local;
+if (embedded) {
+  $('close-capture').hidden = false;
+  $('close-capture').onclick = async () => {
+    await chrome.storage.session.remove(sessionKey);
+    parent.postMessage('kobo.close', location.ancestorOrigins[0]);
+  };
+}
+if (shortcut || embedded) document.body.classList.add('shortcut-review');
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 let brain = { files: {}, company: '' };
 let pending = null;      // what the service worker handed over
@@ -93,9 +111,11 @@ function edit() {
   $('capture-checks').querySelector('div').replaceChildren(receipt(inspection.checks));
   $('capture-topic').value = '';
   updateTopics();
+  const whole = pending.kind === 'page';
+  $('capture-kind').textContent = whole ? 'Save page as source' : 'Save passage';
   $('quote').textContent = body();
-  $('origin').textContent = [pending.pageTitle, host()].filter(Boolean).join(' · ') + (pending.pageScan ? '' : ' · text checked (page styling could not be checked)');
-  $('c-title').value = body().split(/\s+/).slice(0, 6).join(' ').slice(0, 120);
+  $('origin').textContent = [pending.pageTitle, host()].filter(Boolean).join(' · ') + (pending.truncated ? ' · Partial capture (length limit)' : '') + (pending.pageScan ? '' : ' · text checked (page styling could not be checked)');
+  $('c-title').value = (whole && pending.pageTitle || body().split(/\s+/).slice(0, 6).join(' ')).slice(0, 120);
   picker?.input.remove();
   picker = categoryPicker($('c-type'), brain);
   $('c-type').after(picker.input);
@@ -133,7 +153,7 @@ async function begin() {
 }
 
 async function drop() {
-  await chrome.storage.local.remove('kobo.pending');
+  await pendingStore.remove(pendingKey);
   pending = null; inspection = null;
   $('quote').textContent = ''; $('origin').textContent = ''; $('c-title').value = '';
   $('found-list').replaceChildren(); $('scan').replaceChildren(); settle(); step = shown ? 'saved' : 'idle'; show();
@@ -159,14 +179,14 @@ $('capture').addEventListener('submit', async (e) => {
       const deal = dealList.find(d => d.id === dealId);
       const captureId = 'web-' + pending.at;
       await saveDealNote(dealId, { captureId, pageTitle: pending.pageTitle, title: $('c-title').value.trim() || pending.pageTitle || 'Web passage', text: body(), url: B.sourceURL(pending.url) }, keep);
-      await chrome.storage.local.remove('kobo.pending');
+      await pendingStore.remove(pendingKey);
       pending = null; savedTopic = null; shown = sourcePath(dealId, captureId); step = 'saved';
       graph.select(shown);
       $('doc').replaceChildren(el('p', { text: 'Saved to ' + deal.name + '.' }));
       $('receipt').replaceChildren(receipt(lastChecks));
       settle(); show(); return;
     }
-    const details = { type, title: $('c-title').value, text: body(), url: pending.url, pageTitle: pending.pageTitle, links, scan: { removed, kept: keep && inspection.wording > 0, textOnly: !pending.pageScan }, keepWording: keep };
+    const details = { type, wholePage: pending.kind === 'page', title: $('c-title').value, text: body(), url: pending.url, pageTitle: pending.pageTitle, links, scan: { removed, kept: keep && inspection.wording > 0, textOnly: !pending.pageScan }, keepWording: keep };
     const topicName = $('capture-topic').value.trim();
     const saved = await B.changeBrain(next => {
       const path = B.capture(next, details);
@@ -177,7 +197,7 @@ $('capture').addEventListener('submit', async (e) => {
     const { path, topic } = saved.result;
     savedTopic = topic;
     await T.record({ source: 'page', title: B.display(path), origin: host(), found: removed, decision: `Saved${removed ? ` without ${plural(removed, 'hidden item')}` : ''}${keep && inspection.wording ? `${removed ? ',' : ''} flagged wording kept` : ''}`, findings: inspection.findings });
-    await chrome.storage.local.remove('kobo.pending');
+    await pendingStore.remove(pendingKey);
     pending = null; shown = path; step = 'saved';
     drawBrainGraph(graph, brain, dealGraph, path);
     $('receipt').replaceChildren(receipt(lastChecks));
@@ -198,7 +218,18 @@ async function refresh() {
   dealList = await loadDeals(); destinations();
   dealGraph = dealIndex(dealList);
   drawBrainGraph(graph, brain, dealGraph, shown);
-  const next = (await chrome.storage.local.get('kobo.pending'))['kobo.pending'] || null;
+  const scoped = sessionKey && (await chrome.storage.session.get(sessionKey))[sessionKey];
+  pendingStore = scoped || shortcut || embedded ? chrome.storage.session : chrome.storage.local;
+  pendingKey = scoped || shortcut || embedded ? sessionKey : 'kobo.pending';
+  const next = scoped || (!shortcut && !embedded && (await chrome.storage.local.get(pendingKey))[pendingKey]);
+  document.body.classList.toggle('shortcut-review', Boolean(scoped || shortcut || embedded));
+  $('shortcut-access').hidden = !next?.needsAccess;
+  if (next?.needsAccess) {
+    pending = null; step = 'idle'; show(); $('empty').hidden = true; fail('');
+    if (next.url && !$('access-site').value) $('access-site').value = new URL(next.url).origin;
+    return;
+  }
+  if (next?.error) { show(); $('empty').hidden = true; fail(next.error); return; }
   if (next && next.at !== handled) { pending = next; await begin(); }
   else if (!next && pending && step !== 'saved') { pending = null; step = shown ? 'saved' : 'idle'; }
   show();
@@ -216,5 +247,33 @@ chrome.storage.onChanged.addListener((changes, area) => {
     drawBrainGraph(graph, brain, dealGraph, shown);
     show();
   }
-  if (area === 'local' && (changes['kobo.pending'] || (changes['kobo.brain'] && step !== 'edit' && step !== 'found' && step !== 'scan'))) refresh(); });
+  if (((area === 'session' && changes[sessionKey]) || (!shortcut && area === 'local' && changes['kobo.pending'])) || (area === 'local' && changes['kobo.brain'] && !['edit', 'found', 'scan'].includes(step))) refresh(); });
 refresh();
+
+async function allowShortcutSite(all) {
+  const status = $('access-status');
+  let origins = ['http://*/*', 'https://*/*'];
+  if (!all) {
+    try {
+      const raw = $('access-site').value.trim();
+      const site = new URL(raw.includes('://') ? raw : 'https://' + raw);
+      if (!['http:', 'https:'].includes(site.protocol) || site.hostname.includes('*')) throw Error();
+      origins = [site.protocol + '//' + site.hostname + '/*'];
+    } catch { status.textContent = 'Enter a website address.'; return; }
+  }
+  status.textContent = 'Confirm site access in your browser.';
+  try {
+    const allowed = await chrome.permissions.request({ origins });
+    if (!allowed) { status.textContent = 'Site access was declined. You can try again.'; return; }
+    status.textContent = 'Opening your capture…';
+    const result = await chrome.runtime.sendMessage({ type: 'kobo.resumeCapture', key: sessionKey });
+    if (result?.error) status.textContent = result.error;
+  } catch { status.textContent = 'Your browser could not grant site access.'; }
+}
+$('allow-site').onclick = () => allowShortcutSite(false);
+$('allow-websites').onclick = () => allowShortcutSite(true);
+
+if (embedded) {
+  document.body.hidden = false;
+  parent.postMessage('kobo.open', location.ancestorOrigins[0]);
+}

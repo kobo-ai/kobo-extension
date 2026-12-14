@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.8.0
+
+- Press the capture shortcut to save a selected quote or review a whole page with its source URL. Save to your Brain or a deal.
+- Set your keys under **Capture shortcut → Set shortcut**. The suggested Mac shortcut is **Control–Shift–B**.
+- If site access is needed, approve it in a regular browser tab and KOBO resumes the capture. In Arc, choose **Global** if **In Arc** doesn’t respond.
+
 ## 0.7.3
 
 - Export Brain pages, topics, deals and their sources together in one backup ZIP.

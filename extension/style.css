@@ -314,3 +314,10 @@ dialog.sheet::backdrop { background: rgb(25 60 41 / 24%); }
 @media (max-width: 760px), (pointer: coarse) {
   .trail-link, .original-source, .source-original { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+.shortcut-review .panel { max-width: 32rem; margin-inline: auto; }
+.shortcut-review :is(#graph,#stats,#empty,.panel > .row,.panel > p.muted) { display: none; }
+.shortcut-review #close-capture { align-self: flex-start; }
+#shortcut-access details { margin-top: 1rem; }
+#shortcut-access summary { cursor: pointer; }
+#access-status:empty { display: none; }

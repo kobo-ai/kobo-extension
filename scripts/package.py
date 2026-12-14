@@ -83,7 +83,7 @@ if client_id:
         raise SystemExit('Expected the public client ID of a Chrome Extension OAuth client.')
     chrome_manifest['oauth2'] = {'client_id': client_id, 'scopes': ['https://www.googleapis.com/auth/drive.file']}
     chrome_manifest['permissions'] += ['identity', 'alarms']
-    chrome_manifest['optional_host_permissions'] = ['https://www.googleapis.com/*']
+    chrome_manifest['optional_host_permissions'].append('https://www.googleapis.com/*')
     if public_key:
         chrome_manifest['key'] = public_key
 

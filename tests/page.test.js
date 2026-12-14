@@ -1,9 +1,10 @@
 // Page scanner against a prepared hostile page and against real pages (false positives).
 const { chromium } = require('playwright'); const fs = require('fs');
-const src = fs.readFileSync(require('path').join(__dirname, '..', 'extension', 'scan-page.js'), 'utf8');
 let fail = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x ? ' — ' + x : '')); if (!c) fail++; };
 const selectAll = (sel) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(sel)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); };
 (async () => {
+  const { readPage } = await import('../extension/scan-page.js');
+  const src = '(' + readPage.toString() + ')()';
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, offline: true });
   const p = await ctx.newPage();
   await p.goto('file://' + __dirname + '/fixtures/hostile.html');

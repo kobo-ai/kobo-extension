@@ -537,6 +537,15 @@ $('import-file').addEventListener('change', (e) => { const file = e.target.files
   fail(messages[err.message] || 'Could not restore this ZIP. Check the file and available browser storage.');
 }); });
 $('folder-input').addEventListener('change', (e) => { const list = F.fromInput(e.target.files); const first = e.target.files[0]; const name = first && first.webkitRelativePath ? first.webkitRelativePath.split('/')[0] : 'Folder'; e.target.value = ''; if (list.length) folderScan(list, name); });
+$('capture-shortcut').addEventListener('click', async () => {
+  const commands = await chrome.commands.getAll();
+  const key = commands.find(c => c.name === 'capture-source')?.shortcut;
+  sheet($('sheet'), { modal: true, title: 'Capture shortcut',
+    intro: (key ? 'Press ' + key + ' on a web page. ' : 'Assign a shortcut in your browser. ') +
+      'Select text to save a quote, or leave it unselected to save the page as a source. In Arc, choose Global beside the shortcut if In Arc doesn’t respond.',
+    actions: [{ label: 'Set shortcut', primary: true, run: () => chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }) },
+      { label: 'Done', run: close => close() }] });
+});
 $('update-extension').addEventListener('click', () => showUpdates($('sheet')));
 $('feedback').addEventListener('click', () => {
   const body = ['What I tried:', '', 'What worked:', '', 'What did not work or was unclear:', '', 'What I would use this for:', '', `(KOBO Brain ${VERSION}, ${paths().length} files in my brain)`].join('\n');

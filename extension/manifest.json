@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "KOBO Brain",
-  "version": "0.7.3",
+  "version": "0.8.0",
   "description": "Keep linked Markdown notes locally, capture web sources, and optionally sync a reading copy to Google Drive.",
   "minimum_chrome_version": "116",
   "icons": {
@@ -17,6 +17,12 @@
       "32": "icons/icon-32.png"
     }
   },
+  "commands": {
+    "capture-source": {
+      "suggested_key": { "default": "Ctrl+Shift+K", "mac": "MacCtrl+Shift+B" },
+      "description": "Save a selected quote or the current page to KOBO"
+    }
+  },
   "background": {
     "service_worker": "background.js",
     "type": "module"
@@ -24,6 +30,11 @@
   "side_panel": {
     "default_path": "sidepanel.html"
   },
+  "web_accessible_resources": [{
+    "resources": ["sidepanel.html"],
+    "matches": ["http://*/*", "https://*/*"]
+  }],
+  "optional_host_permissions": ["http://*/*", "https://*/*"],
   "optional_permissions": ["downloads"],
   "permissions": [
     "storage",

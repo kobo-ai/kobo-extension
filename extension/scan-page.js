@@ -1,11 +1,22 @@
-// Runs inside the page, once, when the user chooses "Save to KOBO brain".
-// Reads the marked passage and separates what a person can see from what is hidden by styling.
-// Returns { ok, text, hidden: [{ reason, text }] }. Nothing is changed on the page and nothing is sent anywhere.
-(() => {
+// Injected into the isolated world on the tab where the user invoked KOBO.
+export function readPage(allowPage = false) {
   try {
     const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return { ok: false };
-    const range = sel.getRangeAt(0);
+    const selected = sel?.rangeCount && !sel.isCollapsed;
+    const active = document.activeElement;
+    if (allowPage && window !== window.top && !document.hasFocus()) return null;
+    if (allowPage && active?.matches('iframe, frame')) return { blockedFrame: true };
+    if (allowPage && active?.matches('input, textarea')) {
+      if (active.matches('input[type=password]')) return { ok: false };
+      if (active.selectionEnd > active.selectionStart) {
+        return { ok: true, kind: 'quote', text: active.value.slice(active.selectionStart, active.selectionEnd).slice(0, 4000), hidden: [], plain: true, url: location.href };
+      }
+    }
+    const whole = !selected;
+    if (whole && (!allowPage || !document.body)) return { ok: false };
+    const range = whole ? document.createRange() : sel.getRangeAt(0);
+    if (whole) range.selectNodeContents(document.body);
+    const limit = whole ? 200000 : 4000;
     const parse = (c) => { const m = /^rgba?\(([^)]+)\)$/.exec(String(c).trim()); if (!m) return null; const p = m[1].split(/[\s,\/]+/).filter(Boolean).map(parseFloat); return p.length < 3 || p.some(Number.isNaN) ? null : { r: p[0], g: p[1], b: p[2], a: p.length > 3 ? p[3] : 1 }; };
     const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
     const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
@@ -64,14 +75,14 @@
     const blockOf = (el) => { for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const d = getComputedStyle(n).display; if (!d.startsWith('inline') && d !== 'contents') return n; } return document.body; };
     const root = range.commonAncestorContainer.nodeType === 3 ? range.commonAncestorContainer.parentNode : range.commonAncestorContainer;
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-    let visible = '', lastBlock = null, seen = 0; const hidden = [];
+    let visible = '', lastBlock = null, seen = 0, truncated = false; const hidden = [];
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-      // The saved passage is capped at 4000 characters; stop reading well after that instead of walking a whole long page.
-      if (visible.length > 6000 || ++seen > 20000) break;
+      if (visible.length > limit + 2000 || ++seen > 50000) { truncated = true; break; }
       if (range.comparePoint(node, 0) > 0) break;
       if (!range.intersectsNode(node)) continue;
       const parent = node.parentElement;
-      if (!parent || /^(SCRIPT|STYLE|NOSCRIPT|TEMPLATE|TEXTAREA)$/.test(parent.tagName)) continue;
+      if (!parent || parent.closest('script,style,noscript,template,textarea')) continue;
+      if (whole && (parent.isContentEditable || parent.closest('input,select,[role="textbox"]'))) continue;
       let text = node.data;
       if (node === range.endContainer) text = text.slice(0, range.endOffset);
       if (node === range.startContainer) text = text.slice(range.startOffset);
@@ -79,16 +90,17 @@
       const why = text.trim() ? reason(parent) : '';
       if (why) {
         const last = hidden[hidden.length - 1];
-        if (last && last.reason === why && last.block === blockOf(parent)) last.text += text; else if (hidden.length < 20) hidden.push({ reason: why, text, block: blockOf(parent) });
+        if (last && last.reason === why && last.block === blockOf(parent)) last.text = (last.text + text.slice(0, 500)).slice(0, 500); else if (hidden.length < 20) hidden.push({ reason: why, text: text.slice(0, 500), block: blockOf(parent) });
         continue;
       }
       const block = blockOf(parent);
       if (lastBlock && block !== lastBlock && visible && !visible.endsWith('\n')) visible += '\n';
-      lastBlock = block; visible += text;
+      lastBlock = block; visible += text.slice(0, limit + 2001);
     }
     const tidy = (s) => s.replace(/[ \t\r\f\v]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
-    return { ok: true, text: tidy(visible).slice(0, 4000), hidden: hidden.map((h) => ({ reason: h.reason, text: tidy(h.text).slice(0, 500) })).filter((h) => h.text) };
+    const text = tidy(visible);
+    return { ok: true, kind: whole ? 'page' : 'quote', url: location.href, truncated: truncated || text.length > limit, text: text.slice(0, limit), hidden: hidden.map((h) => ({ reason: h.reason, text: tidy(h.text).slice(0, 500) })).filter((h) => h.text) };
   } catch (error) {
     return { ok: false };
   }
-})();
+}

@@ -252,12 +252,12 @@ export const scanTag = (scan) => { if (!scan) return ''; const notes = [scan.rem
  * Save a passage. Text is data from a page or a paste: stored as plain text, never as markup.
  * links: file paths to link (omit to use suggest()). scan: { removed, textOnly } from the hidden-text scanner.
  */
-export function capture(brain, { type, title, text, url, pageTitle, links, scan, keepWording = false }) {
+export function capture(brain, { type, title, text, url, pageTitle, links, scan, wholePage = false, keepWording = false }) {
   const custom = String(type || '').startsWith('folder:') ? type.slice(7) : '';
   if (custom && !new RegExp('^' + SEGMENT + '$').test(custom)) throw new Error('invalid_path');
   const kind = Object.hasOwn(TYPES, type) ? type : 'note';
   const src = url ? 'page' : 'note';
-  const quote = clean(text, 4000).replace(/\[\[|\]\]/g, '');
+  const quote = (wholePage ? String(text || '').trim().slice(0, 200000) : clean(text, 4000)).replace(/\[\[|\]\]/g, '');
   const name = one(title, 120) || quote.split(/\s+/).slice(0, 6).join(' ');
   let host = '';
   try { host = new URL(url).hostname; } catch { host = ''; }
@@ -267,7 +267,7 @@ export function capture(brain, { type, title, text, url, pageTitle, links, scan,
   if (kind === 'question') {
     const path = 'open-questions.md';
     const before = brain.files[path] ? brain.files[path].text.replace(/\nNothing open yet\.\n/, '\n').trimEnd() : '# Open questions\n';
-    put(brain, path, `${before}\n- ${one(name, 200)}: ${one(quote, 600)} ${origin}${related.length ? '\n' + related.join(' · ') : ''}\n`, src, keepWording);
+    put(brain, path, `${before}\n- ${one(name, 200)}: ${wholePage ? quote : one(quote, 600)} ${origin}${related.length ? '\n' + related.join(' · ') : ''}\n`, src, keepWording);
     noteRemoved(brain, path, scan && scan.removed);
     rebuildReadme(brain);
     return path;

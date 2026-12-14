@@ -10,7 +10,18 @@
 <body class="is-panel">
 <div class="panel">
   <div class="panel-head"><div id="brand"></div><span class="pill" id="stats">Empty brain</span></div>
+  <button class="quiet" id="close-capture" type="button" hidden>Close panel</button>
   <div class="mini" id="graph"></div>
+  <section class="card" id="shortcut-access" hidden>
+    <h2>Enable the capture shortcut</h2>
+    <p>Allow KOBO to read a quote or page when you press the shortcut.</p>
+    <button id="allow-websites" type="button" class="btn primary">Enable on all websites</button>
+    <details><summary>Only allow one website</summary>
+      <label class="field">Website<input id="access-site" type="text" placeholder="example.com" autocomplete="off"></label>
+      <button id="allow-site" type="button" class="btn">Allow this site</button>
+    </details>
+    <p id="access-status" role="status"></p>
+  </section>
   <div id="scan" hidden></div>
   <div class="card warn" id="found" hidden>
     <p class="eyebrow" id="found-head">Hidden text found</p>
@@ -19,7 +30,7 @@
     <div class="row"><button class="btn primary" id="keep-clean" type="button">Continue with cleaned text</button><button class="btn" id="keep-wording" type="button" hidden>Keep the wording</button><button class="btn" id="cancel" type="button">Cancel</button></div>
   </div>
   <form class="card" id="capture" hidden>
-    <p class="eyebrow">Save passage</p>
+    <p class="eyebrow" id="capture-kind">Save passage</p>
     <p class="quote" id="quote"></p>
     <p class="muted" id="origin"></p>
     <details id="capture-checks"><summary>Scan results</summary><div></div></details>

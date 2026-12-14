@@ -21,6 +21,8 @@ For help installing, updating, moving to a new browser, restoring a backup or un
 
 ## Save a passage
 
+In KOBO, choose **Capture shortcut → Set shortcut** to assign a key in your browser. The suggested shortcut is **Control Shift B** on Mac or **Ctrl Shift K** on Windows and Linux. On a web page, use it with a selection to review a quote, or without a selection to review the page’s visible text and URL. Choose the Brain or a deal, then save. Very long pages show a partial-capture notice. In Arc on Mac, choose **Global** beside the shortcut if **In Arc** doesn’t respond. If KOBO needs site access, it opens a setup tab. Choose **Enable on all websites** or **Only allow one website**, then approve the browser prompt to continue the same capture. In Arc, KOBO opens its own capture panel on the right of the page. Sites that block the panel open a separate review window.
+
 Select text on a web page, right-click, and choose **Save to KOBO brain**. Clean passages open for editing immediately. If KOBO flags anything, review the findings before saving. Web captures include a clickable HTTP or HTTPS source address with the page path, query, and fragment. This address also travels with the Markdown export. Consider the contents of source links before sharing your notes.
 
 To group passages by subject, enter or pick a **Topic** when saving to the company brain. After saving, choose **Link more dots**, select existing note dots, and click **Link dots**. You can also start from **Brain → Link to topic**. Topics are Markdown pages under `topics/` and travel with a brain export.

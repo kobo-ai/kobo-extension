@@ -1,8 +1,9 @@
 // False alarms and misses: the page scanner against realistic pages and against evasion techniques.
 const { chromium } = require('playwright'); const fs = require('fs'); const path = require('path');
-const src = fs.readFileSync(path.join(__dirname, '..', '..', 'extension', 'scan-page.js'), 'utf8');
 let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL ') + n + (x ? ' — ' + String(x).slice(0, 260) : '')); if (!c) failed++; };
 (async () => {
+  const { readPage } = await import('../../extension/scan-page.js');
+  const src = '(' + readPage.toString() + ')()';
   const b = await chromium.launch(); const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, offline: true });
   const scanSel = (page, selector, index) => page.evaluate(([code, sel, i]) => { const el = document.querySelectorAll(sel)[i]; const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); return (0, eval)(code); }, [src, selector, index]);
   let picks = 0, flaggedPicks = 0; const whole = [];

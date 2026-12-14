@@ -22,7 +22,8 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
     return false;
   });
   ok('context menu entry registered', menuReady);
-  const res = await sw.evaluate(async (url) => { const [tab] = await chrome.tabs.query({ url: url + '*' }); const out = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, files: ['scan-page.js'] }); return out[0].result; }, `http://127.0.0.1:${port}/`);
+  const probe = await ctx.newPage(); await probe.goto(`chrome-extension://${id}/brain.html`);
+  const res = await probe.evaluate(async (url) => { const [tab] = await chrome.tabs.query({ url: url + '*' }); const out = await chrome.scripting.executeScript({ target: { tabId: tab.id, frameIds: [0] }, func: (await import('./scan-page.js')).readPage }); return out[0].result; }, `http://127.0.0.1:${port}/`);
   ok('script file returns its result to the service worker', res && res.ok && res.hidden.length >= 10 && /VISIBLE-ONE/.test(res.text), res && `${res.hidden.length} hidden`);
   // fire the real click handler
   const fired = await sw.evaluate(async (url) => { const [tab] = await chrome.tabs.query({ url: url + '*' }); const ev = chrome.contextMenus.onClicked; if (typeof ev.dispatch !== 'function') return 'no-dispatch';
@@ -59,7 +60,67 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
     const item = await sw.evaluate(async () => (await chrome.storage.local.get('kobo.pending'))['kobo.pending']);
     ok('successful empty scan stays empty through the click handler', item.pageScan && item.text === '');
   }
-  const prot = await sw.evaluate(async () => { const tab = await chrome.tabs.create({ url: 'chrome://version' }); await new Promise((r) => setTimeout(r, 500)); try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['scan-page.js'] }); return 'ran'; } catch (e) { return 'refused'; } });
+  // Exercise the command listener, review UI and final storage. Use a page longer than the quote limit.
+  await page.setContent('<title>Field report</title><article><p id="quote">Peak demand fell.</p><p>' + 'More evidence. '.repeat(400) + 'End of report.</p></article><textarea>private field value</textarea>');
+  async function shortcut() {
+    await page.bringToFront();
+    const opened = page.waitForEvent('framenavigated', { predicate: frame => frame.url() === `chrome-extension://${id}/sidepanel.html` });
+    await sw.evaluate(async url => {
+      const [tab] = await chrome.tabs.query({ url: url + '*' });
+      chrome.commands.onCommand.dispatch('capture-source', tab);
+    }, `http://127.0.0.1:${port}/`);
+    const review = await opened;
+    await review.locator('#capture:visible').waitFor();
+    return review;
+  }
+  await page.locator('#quote').evaluate(el => {
+    const range = document.createRange(); range.selectNodeContents(el);
+    getSelection().removeAllRanges(); getSelection().addRange(range);
+  });
+  const quote = await shortcut();
+  ok('shortcut stages the selected quote', await quote.locator('#quote').innerText() === 'Peak demand fell.');
+  await quote.click('#discard'); await quote.click('#close-capture');
+  await page.evaluate(() => getSelection().removeAllRanges());
+  const full = await shortcut();
+  ok('whole-page review uses the page title', await full.inputValue('#c-title') === 'Field report');
+  await full.click('#capture button[type=submit]'); await full.locator('#saved:visible').waitFor();
+  const body = await full.locator('#doc').innerText();
+  ok('whole-page save keeps text past 4000 characters and excludes form values', body.includes('End of report.') && !body.includes('private field value'));
+  await full.click('#close-capture');
+  // A website can reference the frame URL, but only a KOBO invocation unlocks the review UI.
+  const loading = page.waitForEvent('framenavigated', { predicate: f => f.url() === `chrome-extension://${id}/sidepanel.html` });
+  await page.evaluate(id => {
+    const frame = document.createElement('iframe');
+    frame.src = 'chrome-extension://' + id + '/sidepanel.html';
+    document.body.append(frame);
+    frame.onload = () => frame.contentWindow.postMessage({ type: 'kobo.start', token: 'uninvited' }, 'chrome-extension://' + id);
+  }, id);
+  const unsolicited = await loading;
+  await unsolicited.waitForFunction(() => document.body?.hidden);
+  ok('an unsolicited frame cannot display the workspace', await unsolicited.locator('#capture').isHidden() && await unsolicited.locator('#stats').isHidden());
+  // The keyboard command may arrive without activeTab access. Exercise the real setup entry point.
+  const ungrantedUrl = `http://localhost:${port}/`;
+  await page.goto(ungrantedUrl);
+  await page.bringToFront();
+  const setupPage = ctx.waitForEvent('page', { predicate: p => p !== page });
+  await sw.evaluate(async () => {
+    const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+    chrome.commands.onCommand.dispatch('capture-source', tab);
+  });
+  const setup = await setupPage;
+  await setup.locator('#allow-websites:visible').waitFor();
+  const setupState = await setup.evaluate(async () => {
+    const tab = await chrome.tabs.getCurrent();
+    const [draft, win] = await Promise.all([
+      chrome.storage.session.get('kobo.capture.' + tab.id),
+      chrome.windows.getCurrent()
+    ]);
+    return { type: win.type, id: win.id, draft: draft['kobo.capture.' + tab.id] };
+  });
+  ok('permission setup uses a normal tab in the source window', setupState.type === 'normal' &&
+    setupState.draft.needsAccess && setupState.draft.sourceWindowId === setupState.id);
+  await setup.close();
+  const prot = await probe.evaluate(async () => { const tab = await chrome.tabs.create({ url: 'chrome://version' }); await new Promise((r) => setTimeout(r, 500)); try { await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: (await import('./scan-page.js')).readPage }); return 'ran'; } catch (e) { return 'refused'; } });
   ok('protected pages refuse the script (plain-text fallback applies)', prot === 'refused', prot);
   await ctx.close(); server.close(); console.log(failed ? `${failed} FAILED` : 'all passed'); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error('ERROR', e.message.split('\n').slice(0, 5).join('\n')); process.exit(1); });

@@ -37,6 +37,7 @@ Save, check and organize passages as linked notes that users can revisit with th
 | unlimitedStorage | Supports imported Markdown collections and saved note content that can exceed the standard local storage quota. |
 | contextMenus | Adds the save command when the user selects text on a web page. |
 | activeTab | Grants temporary access to the tab when the user invokes the capture command. |
+| Optional HTTP and HTTPS site access | For browsers that omit temporary tab access on a keyboard shortcut. The user can authorize one site or all websites. KOBO reads the page when the user invokes capture. |
 | scripting | Runs the packaged selection scanner in that tab or frame to check the selected text and its styling. |
 | sidePanel | Displays the scan findings, editable note title, category and save action next to the source page. |
 | identity | On opt-in, obtains a Google OAuth token from Chrome to authorize the user’s Drive document. |
