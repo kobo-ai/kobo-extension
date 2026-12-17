@@ -12,33 +12,50 @@
   <aside class="side">
     <div class="library-head"><div id="brand"></div><button id="library-menu" class="ghost" type="button" aria-expanded="false" aria-controls="library">Library</button></div>
     <div id="library">
-    <p class="eyebrow" id="company">Your company brain</p>
-    <input id="search" type="search" placeholder="Search notes, deals and sources…" aria-label="Search the brain" autocomplete="off">
-    <ul class="files" id="files" aria-label="Files in this brain"></ul>
-    <div class="stack">
-      <button class="btn primary" id="new-note" type="button">+ New note</button>
-      <div class="row2"><button class="btn" id="export" type="button" title="Save Brain pages, deals and their sources in one ZIP">Export backup</button><button class="btn" id="import" type="button">Import backup</button></div>
-      <button class="btn" id="claude" type="button">Connect Claude</button>
-      <button class="btn" id="drive" type="button" hidden>Google Drive sync</button>
-      <p class="muted" id="drive-status" role="status" hidden></p>
-      <input id="import-file" type="file" accept=".zip,application/zip" hidden>
-      <input id="folder-input" type="file" webkitdirectory hidden>
-      <p class="links"><button class="quiet" id="capture-shortcut" type="button">Capture shortcut</button> · <button class="quiet" id="demo" type="button">Example company</button> · <button class="quiet" id="feedback" type="button">Feedback</button> · <a href="privacy.html" target="_blank" rel="noopener">Privacy</a> · <button class="quiet" id="reset" type="button">Start over</button></p>
-      <p class="error" id="error" role="alert" hidden></p>
-      <p class="muted">Saved in this browser · <button class="quiet" id="update-extension" type="button">Update extension</button></p>
+      <h2 id="company">My Brain</h2>
+      <input id="search" type="search" placeholder="Search notes, deals and sources…" aria-label="Search the brain" autocomplete="off">
+      <ul class="files" id="files" aria-label="Brain pages"></ul>
+      <div class="stack side-actions">
+        <div class="row2">
+          <button class="btn primary" id="new-note" type="button">+ New note</button>
+          <button class="btn" id="open-import" type="button">Import</button>
+        </div>
+        <button class="btn" id="claude" type="button">Connect Claude</button>
+        <button class="btn" id="drive" type="button" hidden>Google Drive sync</button>
+        <p class="muted" id="drive-status" role="status" hidden></p>
+        <button class="ghost" id="settings" type="button">Settings</button>
+      </div>
     </div>
-    </div>
+    <input id="import-file" type="file" accept=".zip,application/zip" hidden>
+    <input id="folder-input" type="file" webkitdirectory hidden>
+    <input id="document-input" type="file" accept=".md,.markdown,.txt,.html,.htm,.xhtml,.docx" multiple hidden>
+    <dialog class="sheet" id="preferences" aria-labelledby="settings-title">
+      <div class="section-head"><h2 id="settings-title">Settings</h2><button class="ghost" id="close-settings" type="button">Done</button></div>
+      <section><h3>Workspace backup</h3>
+        <p class="muted">Brain, deals and sources in one ZIP.</p>
+        <div class="row"><button class="btn" id="export" type="button">Export backup</button><button class="btn" id="import" type="button">Restore backup</button></div>
+      </section>
+      <section><h3>Brain</h3>
+        <button class="settings-item" id="capture-shortcut" type="button">Capture shortcut</button>
+        <button class="settings-item" id="share-pages" type="button">Export for ChatGPT or Copilot</button>
+        <button class="settings-item" id="demo" type="button">Example brain</button>
+        <button class="settings-item danger" id="reset" type="button">Start over</button>
+      </section>
+      <div class="row"><button class="quiet" id="feedback" type="button">Feedback</button><a class="quiet" href="privacy.html" target="_blank" rel="noopener">Privacy</a><span id="edition" class="muted"></span></div>
+    </dialog>
   </aside>
   <main class="stage" id="stage">
     <div class="stage-top">
       <span class="ctl"><span class="seg" role="tablist" aria-label="View">
-        <button type="button" role="tab" data-view="brain" aria-selected="true">Brain</button><button type="button" role="tab" data-view="deals" aria-selected="false">Deals</button><button type="button" role="tab" data-view="wiki" aria-selected="false">Wiki</button><button type="button" role="tab" data-view="trust" aria-selected="false">Trust</button></span>
+        <button type="button" role="tab" data-view="brain" aria-selected="true">Brain</button>
+        <button type="button" role="tab" data-view="wiki" aria-selected="false">Wiki</button>
+        <button type="button" role="tab" data-view="deals" aria-selected="false">Deals</button></span>
         <span class="pill" id="stats">Empty brain</span></span>
-      <span class="ctl" id="tools-brain"><span class="legend"><i style="background:#00764a"></i>in folders<i style="background:#6b7a6c"></i>top level<i style="background:#c98a2b"></i>hidden text removed<span id="deal-legend" hidden><i class="legend-deal"></i>deal<i class="legend-source"></i>source</span></span><button class="ghost" id="link-topic" type="button" aria-expanded="false" aria-controls="topic-bar">Link to topic</button><button class="ghost" id="pause" type="button" aria-pressed="false">Pause motion</button></span>
+      <span class="ctl" id="tools-brain"><label class="layout-label">Layout <select id="layout" class="ghost"><option value="organic">Organic</option><option value="locked">Locked</option></select></label><button class="ghost" id="link-topic" type="button" aria-expanded="false" aria-controls="topic-bar">Link to topic</button><button class="ghost" id="pause" type="button" aria-pressed="false">Pause motion</button></span>
       <span class="ctl" id="tools-wiki" hidden><button class="ghost" id="edit" type="button">Edit</button><button class="ghost" id="show-in-brain" type="button">Show in brain</button><button class="ghost" id="delete-page" type="button" hidden>Delete page</button></span>
       <form id="topic-bar" hidden>
         <label for="graph-topic">Topic</label><input id="graph-topic" list="graph-topics" maxlength="80" placeholder="Pick or create a topic" autocomplete="off" required><datalist id="graph-topics"></datalist>
-        <span id="topic-status" role="status">Select note dots.</span>
+        <span id="topic-status" role="status">Select dots.</span>
         <button id="save-links" class="btn primary" type="submit" disabled>Link dots</button><button class="ghost" id="cancel-links" type="button">Cancel</button>
         <span id="topic-error" class="error" role="alert"></span>
       </form>
@@ -46,40 +63,47 @@
     <div id="graph" tabindex="-1" class="view"></div>
     <article id="wiki" tabindex="-1" class="view wiki" hidden></article>
     <section id="deals" tabindex="-1" class="view wiki" hidden aria-label="Deal review"></section>
-    <section id="trust" class="view trustv" hidden aria-label="Trust filter"></section>
-    <div class="overlay" id="welcome" hidden>
-      <div class="sheet"><h2>Your company brain</h2>
-        <p class="muted">Save notes, link sources and review deals in this browser.</p>
-        <div class="choices">
-          <button class="choice-card" id="see-demo" type="button"><b>Explore a sample</b><span>Browse a sample seed fund.</span></button>
-          <button class="choice-card" id="start-own" type="button"><b>Create a brain</b><span>Start with your company notes.</span></button>
-        </div><button class="quiet" id="start-deal" type="button">Review a deal</button> · <button class="quiet" id="welcome-restore" type="button">Restore backup</button></div>
+    <section id="trust" class="view trustv" hidden aria-label="Import documents"></section>
+    <div id="first-run">
+      <div class="intro-pane">
+        <div id="intro-brand"></div>
+        <div id="welcome" hidden>
+          <h1>Build your Brain</h1>
+          <p>Keep notes, people and sources connected. Select a dot to see what’s linked.</p>
+          <button class="btn primary" id="start-own" type="button">Create a brain</button>
+          <button class="btn" id="see-demo" type="button">Explore a sample</button>
+          <div class="row"><button class="quiet" id="start-deal" type="button">Review a deal</button><button class="quiet" id="welcome-restore" type="button">Restore backup</button></div>
+        </div>
+        <div id="kickoff" hidden>
+          <form id="kick-form">
+            <p class="eyebrow" id="step-label" aria-live="polite"></p>
+            <div class="step-track" aria-hidden="true"><i></i><i></i><i></i></div>
+            <section>
+              <h1>About you</h1>
+              <div class="field"><label for="k-name">Your name</label><input id="k-name" name="name" type="text" maxlength="80" autocomplete="name"></div>
+              <div class="field"><label for="k-company">Company (optional)</label><input id="k-company" name="company" type="text" maxlength="80" autocomplete="organization"></div>
+              <div class="field"><label for="k-what">What do you work on?</label><textarea id="k-what" name="what" maxlength="300"></textarea></div>
+            </section>
+            <section hidden>
+              <h1>Your team</h1>
+              <p class="muted">Working solo? Skip this step.</p>
+              <fieldset class="field"><legend>Departments</legend><div class="choice" id="k-departments"></div></fieldset>
+              <div class="field"><label for="k-people">Teammates</label><input id="k-people" name="people" type="text" placeholder="Separate names with commas" maxlength="400"></div>
+            </section>
+            <section hidden>
+              <h1>Your tools</h1>
+              <p class="muted">Adds these tools to your map. Connect accounts separately.</p>
+              <fieldset class="field"><legend>AI</legend><div class="choice" id="k-ai"></div></fieldset>
+              <fieldset class="field"><legend>Apps and storage</legend><div class="choice" id="k-tools"></div></fieldset>
+            </section>
+            <div class="row"><button class="btn" type="button" id="kick-back">Back</button><button class="btn primary" type="submit" id="kick-next">Continue</button></div>
+          </form>
+        </div>
+      </div>
+      <div class="intro-visual"><p class="eyebrow" id="preview-label">Example brain</p><div id="preview"></div></div>
     </div>
-    <div class="overlay" id="kickoff" hidden>
-      <form class="sheet" id="kick-form">
-        <h2>Set up your brain</h2>
-        <p class="muted">All fields are optional.</p>
-        <fieldset class="field"><legend>Company type</legend>
-          <div class="choice"><label><input type="radio" name="kind" value="existing" checked> Existing company</label><label><input type="radio" name="kind" value="new"> New company</label></div></fieldset>
-        <div class="field"><label for="k-company">Company name</label><input id="k-company" name="company" type="text" maxlength="80" autocomplete="organization"></div>
-        <div class="field"><label for="k-what" id="l-what">What does the company do?</label><textarea id="k-what" name="what" maxlength="300"></textarea></div>
-        <div class="row"><div class="field" style="flex:1"><label for="k-name">Your name</label><input id="k-name" name="name" type="text" maxlength="80" autocomplete="name"></div>
-          <div class="field" style="flex:1"><label for="k-role">Your role</label><input id="k-role" name="role" type="text" maxlength="80"></div></div>
-        <fieldset class="field"><legend>Your tools</legend>
-          <div class="choice" id="k-tools"></div></fieldset>
-        <div class="field"><label for="k-storage">File storage</label>
-          <select id="k-storage" name="storage"><option value="">Choose…</option><option>Google Drive</option><option>iCloud</option><option>Microsoft 365</option><option>Own server</option><option>Other</option></select></div>
-        <div class="field" id="f-it"><label for="k-it">Who looks after IT?</label>
-          <select id="k-it" name="it"><option value="">Choose…</option><option>I do</option><option>IT team</option><option>External</option></select></div>
-        <div class="field" id="f-deciding"><label for="k-deciding">What are you deciding this week?</label><input id="k-deciding" name="deciding" type="text" maxlength="120"></div>
-        <div class="field" id="f-cofounders" hidden><label for="k-cofounders">Cofounders (comma-separated)</label><input id="k-cofounders" name="cofounders" type="text" maxlength="200"></div>
-        <div class="field" id="f-next" hidden><label for="k-next">What is the next step?</label><input id="k-next" name="nextStep" type="text" maxlength="160"></div>
-        <fieldset class="field"><legend>Are you raising money or tracking investors?</legend>
-          <div class="choice"><label><input type="radio" name="raising" value="no" checked> No</label><label><input type="radio" name="raising" value="yes"> Yes</label></div></fieldset>
-        <div class="field" id="f-investors" hidden><label for="k-investors">Investors (comma-separated)</label><input id="k-investors" name="investors" type="text" maxlength="300"></div>
-        <div class="row"><button class="btn primary" type="submit">Create brain</button><button class="btn" type="button" id="kick-back">Back</button></div>
-      </form>
-    </div>
+    <p class="error" id="error" role="alert" hidden></p>
+    <p id="notice" role="status" hidden></p>
     <div class="overlay" id="sheet" hidden></div>
   </main>
 </div>

@@ -35,21 +35,26 @@
     <p class="muted" id="origin"></p>
     <details id="capture-checks"><summary>Scan results</summary><div></div></details>
     <div class="field"><label for="c-title">Title</label><input id="c-title" name="title" type="text" maxlength="120"></div>
-    <div class="field" id="destination-field" hidden><label for="destination">Save to</label><select id="destination"></select></div>
-    <div class="field" id="category-field"><label for="c-type">File under</label><select id="c-type" name="type"></select></div>
+    <div class="field" id="destination-field">
+      <div class="section-head"><label for="destination">Save under</label><small class="muted" id="suggested" hidden>Suggested</small></div>
+      <button type="button" class="capture-parent" id="destination" aria-haspopup="dialog">Brain</button>
+      <small id="capture-hint" class="muted" hidden></small>
+    </div>
+    <div class="field" id="category-field"><label for="c-type">Type</label><select id="c-type" name="type"></select></div>
     <div class="field" id="topic-field"><label for="capture-topic">Topic (optional)</label><input id="capture-topic" type="text" list="capture-topics" maxlength="80" placeholder="Pick or create a topic" autocomplete="off"><datalist id="capture-topics"></datalist></div>
-    <details id="links-field"><summary>Related notes</summary><div class="chips" id="chips"></div></details>
+    <div id="links-field" class="field"><div class="section-head"><label for="c-add">Also link to</label><button type="button" class="quiet" id="c-add" aria-haspopup="dialog">+ Add links</button></div><div class="chips" id="chips"></div></div>
     <div class="row"><button class="btn primary" type="submit">Save</button><button class="btn" type="button" id="discard">Discard</button></div>
   </form>
-  <div class="card" id="saved" hidden><p class="eyebrow">Saved</p><div id="receipt"></div><div id="doc"></div><button class="ghost" type="button" id="link-more" hidden>Link more dots</button></div>
+  <div class="card" id="saved" hidden><div class="section-head"><p class="eyebrow">Saved</p><button class="btn primary" type="button" id="saved-brain">Open Brain</button></div><div id="receipt"></div><div id="doc"></div><button class="ghost" type="button" id="link-more" hidden>Link more dots</button></div>
   <div class="card" id="empty" hidden>
     <p class="eyebrow">Save a passage</p>
     <p>Select text, right-click and choose <b>Save to KOBO brain</b>.</p>
   </div>
   <p class="error" id="error" role="alert" hidden></p>
-  <div class="row"><button class="btn primary" id="open" type="button">Open brain</button><button class="btn" id="open-deals" type="button">Deals</button><button class="btn" id="export" type="button" title="Save Brain pages, deals and their sources in one ZIP">Export backup</button></div>
+  <div class="row"><button class="btn primary" id="open" type="button">Open brain</button><button class="btn" id="open-deals" type="button">Deals</button><button class="btn" id="settings" type="button">Settings</button></div>
   <p class="muted">Checked and saved in this browser.</p>
 </div>
+<div id="capture-picker" hidden></div>
 <script type="module" src="sidepanel.js"></script>
 </body>
 </html>

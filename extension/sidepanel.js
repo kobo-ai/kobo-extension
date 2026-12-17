@@ -1,5 +1,6 @@
+import { chooseCaptureDots, dotChoices, suggestParent } from './lib/capture-dots.js';
+import { connectDots } from './lib/dot-links.js';
 import { authorizeCaptureFrame } from './lib/inline-capture.js';
-import { downloadBackup } from './lib/backup.js';
 // KOBO Brain side panel: scan the marked passage, let the user decide and edit, then save.
 import { dealIndex, dealPath, sourcePath, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
 import { DEALS_KEY, readDeals, loadDeals, saveDealNote } from './lib/deals.js';
@@ -39,28 +40,47 @@ let shown = null;        // last saved path
 let links = [];          // chosen link targets (paths)
 let lastChecks = null;
 let keep = false;         // the user chose to keep flagged wording
-const graph = new Graph($('graph'), { labels: false, onOpen: (path) => chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + encodeURI(path)) }) });
+function openBrain(path) {
+  const route = path && path !== 'README.md' ? 'brain?at=' + encodeURIComponent(path) : 'brain';
+  chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + route) });
+}
+const graph = new Graph($('graph'), { labels: false, onOpen: openBrain });
 const brand = wordmark(); $('brand').append(brand);
 let picker;
 let dealList = [];
 let dealGraph = dealIndex([]);
+let choices = new Map();
+let parentPath = '';
+let manualParent = false;
 function destinations() {
-  const menu = $('destination');
-  const previous = menu.value; // Never redirect a pending save to the brain if another tab removes its deal.
-  menu.replaceChildren(el('option', { value: '', text: 'Company brain' }), ...dealList.map(d => el('option', { value: d.id, text: 'Deal · ' + d.name })));
-  if (previous && !dealList.some(d => d.id === previous)) menu.append(el('option', { value: previous, text: 'Removed deal' }));
-  menu.value = previous;
-  $('destination-field').hidden = !dealList.length && !previous;
-  $('category-field').hidden = $('topic-field').hidden = $('links-field').hidden = Boolean(menu.value);
+  choices = dotChoices(brain, dealGraph);
+  const target = choices.get(parentPath);
+  const deal = Boolean(target?.dealId);
+  $('destination').textContent = !parentPath ? 'Brain' : target?.label || 'Choose a new dot';
+  $('suggested').hidden = !target || manualParent;
+  $('capture-hint').hidden = !parentPath;
+  $('capture-hint').textContent = deal ? 'Save as a deal source' : target?.kind || 'This dot was removed.';
+  $('category-field').hidden = $('topic-field').hidden = deal;
+  $('links-field').hidden = deal || (!links.length && choices.size <= Number(Boolean(target)));
+  chips();
 }
 function captureDeal() {
-  if (step === 'edit') return dealList.find(deal => deal.id === $('destination').value);
+  if (step === 'edit') return dealList.find(deal => deal.id === choices.get(parentPath)?.dealId);
   if (step === 'saved') return dealGraph.pages.get(shown)?.deal;
 }
-$('destination').onchange = () => {
-  $('category-field').hidden = $('topic-field').hidden = $('links-field').hidden = Boolean($('destination').value);
+$('destination').onclick = () => chooseCaptureDots($('capture-picker'), choices, parentPath, null, path => {
+  parentPath = path;
+  manualParent = true;
+  links = links.filter(p => p !== path);
+  fail('');
+  destinations();
   show();
-};
+});
+$('c-add').onclick = () => chooseCaptureDots($('capture-picker'), choices, parentPath, links, selected => {
+  links = selected;
+  fail('');
+  chips();
+});
 $('open-deals').onclick = () => {
   const deal = captureDeal();
   chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + (deal ? encodeURI(dealPath(deal)) : 'deals')) });
@@ -81,7 +101,7 @@ function show() {
   $('saved').hidden = step !== 'saved';
   $('link-more').hidden = !savedTopic || !brain.files[savedTopic];
   $('empty').hidden = step !== 'idle';
-  $('export').disabled = Object.keys(brain.files).length === 0 && !dealGraph.deals;
+  $('settings').disabled = Object.keys(brain.files).length === 0 && !dealGraph.deals;
   document.querySelector('.panel').classList.toggle('busy', step !== 'idle');
   $('scan').classList.toggle('is-brief', step === 'found');
 }
@@ -89,24 +109,29 @@ function show() {
 function updateTopics() {
   $('capture-topics').replaceChildren(...B.topicPages(brain).map(t => el('option', { value: t.name })));
 }
+$('saved-brain').onclick = () => openBrain(shown);
 $('link-more').onclick = () => chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#brain?link=' + encodeURIComponent(savedTopic)) });
 
 function chips() {
   const box = $('chips'); box.replaceChildren();
-  for (const path of links) box.append(el('span', { class: 'chip' }, B.display(path), el('button', { type: 'button', 'aria-label': 'Remove link to ' + B.display(path), onclick: () => { links = links.filter((p) => p !== path); chips(); } }, '×')));
-  const rest = Object.keys(brain.files).filter((p) => p !== 'README.md' && p !== 'AGENTS.md' && !links.includes(p)).sort();
-  if (rest.length) {
-    const add = el('select', { class: 'addlink', id: 'c-add', 'aria-label': 'Add a link' }, el('option', { value: '', text: '+ Add link' }), ...rest.map((p) => el('option', { value: p, text: p.replace(/\.md$/, '') })));
-    add.addEventListener('change', () => { if (add.value) { links.push(add.value); chips(); } });
-    box.append(add);
+  for (const path of links) {
+    const name = choices.get(path)?.label || 'Removed dot';
+    box.append(el('span', { class: 'chip' }, name,
+      el('button', { type: 'button', 'aria-label': 'Remove link to ' + name, onclick: () => {
+        links = links.filter(p => p !== path);
+        chips();
+      } }, '×')));
   }
 }
 
 const body = () => (keep ? inspection.textKept : inspection.text);
 function edit() {
-  $('destination').value = ''; destinations();
+  $('capture-picker').querySelector('dialog')?.close();
+  $('capture-picker').replaceChildren();
+  $('capture-picker').hidden = true;
+  manualParent = false;
+  parentPath = suggestParent(brain, pending, body());
   step = 'edit';
-  $('links-field').open = false;
   $('capture-checks').open = false;
   $('capture-checks').querySelector('div').replaceChildren(receipt(inspection.checks));
   $('capture-topic').value = '';
@@ -119,8 +144,8 @@ function edit() {
   picker?.input.remove();
   picker = categoryPicker($('c-type'), brain);
   $('c-type').after(picker.input);
-  links = B.suggest(brain, body(), '');
-  chips(); show(); $('c-title').focus(); $('c-title').select();
+  links = B.suggest(brain, body(), '').filter(path => path !== parentPath);
+  destinations(); show(); $('c-title').focus(); $('c-title').select();
 }
 
 async function begin() {
@@ -167,7 +192,9 @@ $('discard').addEventListener('click', drop);
 $('capture').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!pending || !inspection) return;
-  const dealId = $('destination').value;
+  const parent = parentPath;
+  if (parent && !choices.has(parent)) { fail('Choose a new parent. This dot was removed.'); return; }
+  const dealId = choices.get(parent)?.dealId;
   const type = dealId ? 'note' : picker.value();
   if (!type) return;
   const removed = inspection.findings.length - (keep ? inspection.wording : 0);
@@ -186,11 +213,24 @@ $('capture').addEventListener('submit', async (e) => {
       $('receipt').replaceChildren(receipt(lastChecks));
       settle(); show(); return;
     }
-    const details = { type, wholePage: pending.kind === 'page', title: $('c-title').value, text: body(), url: pending.url, pageTitle: pending.pageTitle, links, scan: { removed, kept: keep && inspection.wording > 0, textOnly: !pending.pageScan }, keepWording: keep };
+    const peers = [...links];
+    const details = { type, wholePage: pending.kind === 'page', title: $('c-title').value, text: body(), url: pending.url, pageTitle: pending.pageTitle, scan: { removed, kept: keep && inspection.wording > 0, textOnly: !pending.pageScan }, keepWording: keep };
     const topicName = $('capture-topic').value.trim();
-    const saved = await B.changeBrain(next => {
-      const path = B.capture(next, details);
+    // Legacy maps infer parents from top-level and topic references. A peer
+    // chosen in Also link to must never become the parent by inference.
+    const forceRoot = !parent && (manualParent || (!topicName && peers.some(p => !p.includes('/') || B.isTopic(p))));
+    const saved = await B.changeBrain(async next => {
+      const index = dealIndex(await loadDeals());
+      const targets = parent ? [parent, ...peers] : peers;
+      if (targets.some(p => !Object.hasOwn(next.files, p) && !index.pages.has(p))) throw new Error('missing_dot');
+      // Keep references to deal records out of the Markdown and Drive copies.
+      const pages = targets.filter(p => Object.hasOwn(next.files, p));
+      const external = peers.filter(p => index.pages.has(p));
+      const path = B.capture(next, { ...details, links: pages, separate: Boolean(parent || forceRoot) });
       const topic = topicName ? B.linkTopic(next, topicName, [path]) : null;
+      if (parent) connectDots(next, index, parent, [path], true);
+      else if (forceRoot) (next.branches ||= []).push([path, 'README.md']);
+      if (external.length) connectDots(next, index, path, external);
       return { path, topic };
     });
     brain = saved.brain;
@@ -205,18 +245,24 @@ $('capture').addEventListener('submit', async (e) => {
     settle(); show(); graph.blink(); window.scrollTo(0, 0);
     brand.classList.remove('blink-now'); void brand.offsetWidth; brand.classList.add('blink-now');
   } catch (err) {
-    if (dealId || err.message === 'Choose a plain-text topic name.') fail(err.message);
+    if (err.message === 'missing_dot') fail('A dot was removed. Check your parent and links, then save again.');
+    else if (dealId || err.message === 'Choose a plain-text topic name.') fail(err.message);
     else fail(err.message === 'brain_full' ? 'This brain has reached 200 files. Export it and start a new one.' : 'That could not be saved. Nothing was changed.');
   } finally { submit.disabled = false; }
 });
 
-$('open').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + (step === 'saved' && shown ? encodeURI(shown) : 'brain')) }));
-$('export').addEventListener('click', () => downloadBackup().catch(() => fail('Could not export the backup. Try again.')));
+$('open').addEventListener('click', () => {
+  if (step === 'saved' && shown && dealGraph.pages.has(shown)) {
+    chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + encodeURI(shown)) });
+  } else openBrain(step === 'saved' ? shown : null);
+});
+$('settings').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#brain?settings=1') }));
 
 async function refresh() {
   brain = await B.load();
-  dealList = await loadDeals(); destinations();
+  dealList = await loadDeals();
   dealGraph = dealIndex(dealList);
+  destinations();
   drawBrainGraph(graph, brain, dealGraph, shown);
   const scoped = sessionKey && (await chrome.storage.session.get(sessionKey))[sessionKey];
   pendingStore = scoped || shortcut || embedded ? chrome.storage.session : chrome.storage.local;
@@ -238,6 +284,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
   if (area === 'local' && changes['kobo.brain'] && step === 'edit') {
     brain = changes['kobo.brain'].newValue || { files: {}, company: '' };
     updateTopics();
+    destinations();
   }
   if (area === 'local' && changes[DEALS_KEY]) {
     dealList = readDeals(changes[DEALS_KEY].newValue);

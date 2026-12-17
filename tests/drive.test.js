@@ -71,7 +71,7 @@ async function run() {
     const page = await context.newPage();
     await page.goto(new URL('brain.html', worker.url()).href);
     await page.getByRole('button', { name: 'Explore a sample' }).click();
-    await page.waitForSelector('.node');
+    await page.waitForSelector('#graph .node');
     const state = () => worker.evaluate(async () => (await chrome.storage.local.get('kobo.drive'))['kobo.drive']);
     const remote = () => worker.evaluate(() => driveTest);
     const wait = async predicate => {

@@ -20,6 +20,7 @@ async function run() {
     return page;
   }
   async function backup(page, file) {
+    if (!await page.locator('#preferences').isVisible()) await page.click('#settings');
     const [download] = await Promise.all([page.waitForEvent('download'), page.click('#export')]);
     assert.equal(download.suggestedFilename(), 'kobo-backup.zip');
     await download.saveAs(file);
@@ -40,7 +41,10 @@ async function run() {
     const panel = await src.context().newPage();
     await panel.goto(new URL('/sidepanel.html', src.url()).href);
     const dealsOnly = path.join(temp, 'deals.zip');
-    await backup(panel, dealsOnly);
+    const [settings] = await Promise.all([panel.context().waitForEvent('page'), panel.click('#settings')]);
+    await settings.locator('#preferences[open]').waitFor();
+    await backup(settings, dealsOnly);
+    await settings.close();
     await src.evaluate(async () => {
       const B = await import('./lib/brain.js');
       const brain = { files: {}, company: 'North Fund' };

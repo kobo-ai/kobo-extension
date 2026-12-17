@@ -64,7 +64,7 @@ async function run() {
     await page.locator('#deals').getByRole('button', { name: /S1 Call with founder/ }).waitFor();
     assert.equal(await page.getByRole('link', { name: 'Open original source for Call with founder' }).getAttribute('href'), 'https://kobonow.com/');
     await btn('Edit fields').click();
-    await page.getByLabel('Product', { exact: true }).fill('Founder research');
+    await dialog.getByLabel('Product', { exact: true }).fill('Founder research');
     await btn('Save fields').click();
     await page.locator('#deals').getByText('Founder research', { exact: true }).waitFor();
     assert.ok(await btn('Edit fields').evaluate(node => document.activeElement === node));
@@ -99,7 +99,9 @@ async function run() {
     await panel.goto(base + '/sidepanel.html');
     await sw.evaluate(() => chrome.storage.local.set({ 'kobo.pending': { at: 1, pageScan: true, hidden: [],
       text: '18 pilots started in March.', url: 'https://example.org/pilots?period=q1#detail', pageTitle: 'March deck' } }));
-    await panel.getByLabel('Save to', { exact: true }).selectOption({ label: 'Deal · Signal' });
+    await panel.click('#destination');
+    await panel.getByLabel('Find dots').fill('Signal');
+    await panel.getByRole('button', { name: 'Signal Deal · Save as source', exact: true }).click();
     await panel.getByLabel('Title', { exact: true }).fill('March deck');
     await panel.getByRole('button', { name: 'Save', exact: true }).click();
     await panel.getByText('Saved to Signal.', { exact: true }).waitFor();
@@ -164,6 +166,7 @@ async function run() {
     assert.equal(await page.locator('.node.is-related[data-kind=source]').count(), 2);
     assert.equal(await page.locator('.node[data-kind=source]').count(), 3);
     await page.getByRole('button', { name: 'Open Call with founder · Source S1 for Signal', exact: true }).press('Enter');
+    await page.locator('.inspector').getByRole('button', { name: 'Open source' }).click();
     await dossier.getByRole('heading', { name: 'Saved evidence' }).waitFor();
     await dossier.getByText('18 paying accounts', { exact: true }).waitFor();
     await page.reload();
@@ -195,12 +198,12 @@ async function run() {
     assert.ok(!(await readMirror()).includes('Beta confidential'));
     await btn('Add source').click();
     await page.getByText('Copy from brain', { exact: true }).click();
-    await page.getByLabel('Brain page').selectOption('notes/research.md');
+    await dialog.getByLabel('Brain page').selectOption('notes/research.md');
     assert.match(await page.getByLabel('Note or excerpt').inputValue(), /analyst reviewed/);
     await page.getByLabel('Next-call question (optional)').fill('Which of the pilots renewed?');
     await btn('Save to deal').click();
     await page.getByText('Sources (3)', { exact: true }).waitFor();
-    await btn('Export for Claude or ChatGPT').click();
+    await btn('Export call brief').click();
     const preview = await page.locator('.deal-preview').textContent();
     const pending = page.waitForEvent('download');
     await btn('Download brief (.txt)').click();
@@ -226,7 +229,7 @@ async function run() {
     await dealsTab.click();
     await lane('Screening').getByRole('button', { name: 'Signal Labs 1 source' }).click();
     assert.ok(!(await readMirror()).includes('Beta confidential'));
-    await btn('Export for Claude or ChatGPT').click();
+    await btn('Export call brief').click();
     const other = await page.locator('.deal-preview').textContent();
     assert.ok(other.includes('Beta confidential') && !other.includes('18 paying') && !other.includes('period=q1'));
     await btn('Close').click();
@@ -239,7 +242,7 @@ async function run() {
     assert.equal(await page.getByRole('link', { name: /Open original source/ }).getAttribute('href'), 'https://www.kobonow.com/brief?stage=seed#team');
     await btn('Remove source').click(); await btn('Remove').click();
     await page.getByText('Sources (0)', { exact: true }).waitFor();
-    assert.equal(await btn('Export for Claude or ChatGPT').count(), 0);
+    assert.equal(await btn('Export call brief').count(), 0);
     assert.equal(await page.locator('.node[data-kind=source]').count(), 3);
     await btn('Remove deal').click(); await btn('Remove').click();
     await lane('First call').getByRole('button', { name: 'Signal 3 sources' }).click();
@@ -282,7 +285,7 @@ async function run() {
     assert.ok(await page.locator('#deals').evaluate(node => node.scrollWidth <= node.clientWidth));
     await lane('Diligence').getByRole('button', { name: 'Signal 3 sources' }).press('Enter');
     assert.equal(await stage.inputValue(), 'diligence');
-    await page.getByRole('tab', { name: 'Deals' }).press('ArrowLeft');
+    await page.getByRole('tab', { name: 'Deals' }).press('Home');
     await page.locator('#graph .node.is-selected[data-kind=deal]').waitFor();
     await page.goto(base + '/brain.html#deals?id=removed');
     await pipeline.waitFor();
@@ -312,7 +315,7 @@ async function run() {
     await btn('Save to deal').click();
     await page.getByRole('button', { name: /S3 Follow-up/ }).waitFor();
     await page.reload();
-    await btn('Export for Claude or ChatGPT').click();
+    await btn('Export call brief').click();
     const stableBrief = await page.locator('.deal-preview').textContent();
     assert.match(stableBrief, /\[S2\] Technical appendix/);
     assert.match(stableBrief, /\[S3\] Follow-up/);

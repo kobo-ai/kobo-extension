@@ -36,7 +36,7 @@ export function reset() { return navigator.locks.request(BRAIN_KEY, () => chrome
 export function changeBrain(edit) {
   return navigator.locks.request(BRAIN_KEY, async () => {
     const next = await load();
-    const result = edit(next);
+    const result = await edit(next);
     await write(next);
     return { brain: next, result };
   });
@@ -98,6 +98,7 @@ export function deletePages(brain, reviewed) {
     }
   }
   for (const path of paths) delete brain.files[path];
+  pruneDots(brain, paths);
   for (const [path, file] of Object.entries(brain.files)) {
     if (path === 'README.md') continue;
     const topic = isTopic(path);
@@ -200,6 +201,37 @@ export function kickoff(answers) {
   return brain;
 }
 
+// A new workspace starts with the answers the user chose to map.
+export function createProfile(input) {
+  const safe = value => one(scanText(String(value || '')).text, 300).replace(/\[\[|\]\]/g, '');
+  const company = safe(input.company).slice(0, 80);
+  const brain = { files: {}, company };
+  const names = String(input.people || '').split(/[,;\n]/).map(safe).filter(Boolean);
+  const sections = [
+    ['people', 'People', [safe(input.name), ...names]],
+    ['departments', 'Departments', input.departments || []],
+    ['ai', 'AI', input.ai || []],
+    ['tools', 'Tools', input.tools || []],
+  ];
+  if (company) put(brain, 'company.md', '# ' + company + '\n\n' + safe(input.what));
+  for (const [key, label, values] of sections) {
+    const items = [...new Set(values.filter(Boolean))];
+    if (!items.length) continue;
+    put(brain, key + '.md', '# ' + label + '\n');
+    for (const title of items) {
+      let path = key + '/' + slug(title) + '.md';
+      for (let i = 2; Object.hasOwn(brain.files, path); i++) path = key + '/' + slug(title) + '-' + i + '.md';
+      const detail = !company && key === 'people' && title === safe(input.name) ? safe(input.what) : '';
+      put(brain, path, ['# ' + title, '', detail, '[[' + key + ']]'].join('\n'));
+    }
+  }
+  if (!company && (!safe(input.name) || !Object.keys(brain.files).length)) {
+    put(brain, 'profile.md', '# About me\n\n' + safe(input.what));
+  }
+  rebuildReadme(brain);
+  return brain;
+}
+
 export const TYPES = { decision: 'Decision', person: 'Person', project: 'Project', investor: 'Investor', note: 'Note', question: 'Open question' };
 const FOLDER = { person: 'people', project: 'projects', investor: 'investors', note: 'notes' };
 
@@ -287,7 +319,7 @@ export const scanTag = (scan) => { if (!scan) return ''; const notes = [scan.rem
  * Save a passage. Text is data from a page or a paste: stored as plain text, never as markup.
  * links: file paths to link (omit to use suggest()). scan: { removed, textOnly } from the hidden-text scanner.
  */
-export function capture(brain, { type, title, text, url, pageTitle, links, scan, wholePage = false, keepWording = false }) {
+export function capture(brain, { type, title, text, url, pageTitle, links, scan, separate = false, wholePage = false, keepWording = false }) {
   const custom = String(type || '').startsWith('folder:') ? type.slice(7) : '';
   if (custom && !new RegExp('^' + SEGMENT + '$').test(custom)) throw new Error('invalid_path');
   const kind = Object.hasOwn(TYPES, type) ? type : 'note';
@@ -299,7 +331,7 @@ export function capture(brain, { type, title, text, url, pageTitle, links, scan,
   const address = sourceURL(url);
   const origin = (url ? `[source: ${one(pageTitle, 120).replace(/[\[\]]/g, '') || host || 'web page'}${host ? ', ' + host : ''}, ${today()}]` : `[self-declared, ${today()}]`) + scanTag(scan) + (address ? '\nSource URL: ' + address : '');
   const related = (Array.isArray(links) ? links.filter((p) => p in brain.files) : suggest(brain, quote, name)).map((p) => `[[${p.replace(/\.md$/, '')}]]`);
-  if (kind === 'question') {
+  if (kind === 'question' && !separate) {
     const path = 'open-questions.md';
     const before = brain.files[path] ? brain.files[path].text.replace(/\nNothing open yet\.\n/, '\n').trimEnd() : '# Open questions\n';
     put(brain, path, `${before}\n- ${one(name, 200)}: ${wholePage ? quote : one(quote, 600)} ${origin}${related.length ? '\n' + related.join(' · ') : ''}\n`, src, keepWording);
@@ -307,13 +339,22 @@ export function capture(brain, { type, title, text, url, pageTitle, links, scan,
     rebuildReadme(brain);
     return path;
   }
-  const path = kind === 'decision' ? `decisions/${today()}-${slug(name)}.md` : `${custom || FOLDER[kind]}/${slug(name)}.md`;
+  let path = kind === 'decision' ? `decisions/${today()}-${slug(name)}.md` : `${custom || (kind === 'question' ? 'questions' : FOLDER[kind])}/${slug(name)}.md`;
+  if (separate) {
+    const base = path.slice(0, -3);
+    for (let i = 2; Object.hasOwn(brain.files, path); i++) path = base + '-' + i + '.md';
+  }
   const own = `[[${path.replace(/\.md$/, '')}]]`;
   const linksLine = related.filter((l) => l !== own);
   if (brain.files[path]) {
     put(brain, path, `${brain.files[path].text.trimEnd()}\n\n${quote} ${origin}${linksLine.length ? '\n' + linksLine.join(' · ') : ''}\n`, src, keepWording);
   } else {
     const head = kind === 'decision' ? '## Decision' : '## Notes';
+    if (separate && !quote) {
+      put(brain, path, ['# ' + name, '', ...linksLine, ''].join('\n'), src, keepWording);
+      rebuildReadme(brain);
+      return path;
+    }
     put(brain, path, [`# ${name}`, '', head, `${quote} ${origin}`, '', ...(linksLine.length ? ['## Links', linksLine.join(' · '), ''] : [])].join('\n'), src, keepWording);
   }
   noteRemoved(brain, path, scan && scan.removed);
@@ -420,7 +461,7 @@ export function importMarkdown(entries, { keepWording = false, company, allowEmp
   // Drop one shared top folder ("KOBO Brain/", "brain/").
   const tops = new Set(texts.map(([name]) => (name.includes('/') ? name.split('/')[0] : '')));
   const only = tops.size === 1 && !tops.has('') ? [...tops][0] : '';
-  const known = new Set(['decisions', 'people', 'projects', 'investors', 'founders', 'founding', 'notes', 'weekly', 'documents']);
+  const known = new Set(['decisions', 'people', 'projects', 'investors', 'founders', 'founding', 'notes', 'weekly', 'documents', 'topics', 'tools', 'departments', 'ai']);
   const prefix = only && !known.has(only) ? only + '/' : '';
   const brain = { files: {}, company: '' }; const found = [];
   for (const [name, text] of texts) {
@@ -485,4 +526,10 @@ export function demoLog() {
     { at: now - 5 * h, source: 'page', title: 'Lead the Lumen Series A', origin: 'portfolio.example.com', found: 0, decision: 'Saved', sample: true, findings: [] },
     { at: now - 26 * h, source: 'import', title: '14 files', origin: 'kobo-brain.zip', found: 0, decision: 'Imported', sample: true, findings: [] },
   ];
+}
+
+export function pruneDots(brain, removed) {
+  for (const field of ['connections', 'branches']) {
+    if (brain[field]) brain[field] = brain[field].filter(([a,b]) => !removed.has(a) && !removed.has(b));
+  }
 }

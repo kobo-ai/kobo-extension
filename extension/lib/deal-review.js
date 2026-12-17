@@ -1,3 +1,4 @@
+import { suggestionsFor } from './deal-insights.js';
 import { dealPath, sourceList, sourcePath, sourceWiki } from './deal-wiki.js';
 import { el, download, sheet } from './ui.js';
 import { scanText } from './scan.js';
@@ -213,15 +214,31 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
     return field('Stage', select);
   }
 
-  function stageFields(deal, stage) {
+  function stageFields(deal, stage, suggestions) {
     const points = deal.points?.[stage.id] || {};
     const values = el('dl', { class: 'deal-points' });
 
     for (const name of stage.fields) {
       const point = points[name];
       const source = deal.notes.find(note => note.id === point?.source);
-      const value = el('dd', { text: point?.value || '—' });
+      const matches = suggestions.get(name) || [];
+      const value = el('dd', { text: point?.value || (matches.length ? '' : '—') });
       if (source) value.append(' ', el('button', { type: 'button', class: 'cite', text: '[S' + source.number + ']', onclick: () => openPage(sourcePath(deal.id, point.source)) }));
+      if (matches.length) value.append(el('span', { class: 'suggestion-label', text: matches.length > 1 ? 'Compare sources' : 'Suggested from source' }));
+      for (const { note, value: draft, quote } of matches) {
+        const use = button('Use', async () => {
+          use.disabled = true;
+          try { await saveStageFields(deal.id, stage, { [name]: { source: note.id, value: draft } }, note); }
+          catch (err) { use.disabled = false; warning.textContent = err.message; }
+        });
+        use.setAttribute('aria-label', 'Use ' + name + ' from S' + note.number);
+        const warning = el('span', { class: 'error', role: 'alert' });
+        value.append(el('div', { class: 'suggestion' },
+          el('div', { class: 'row' }, el('strong', { text: draft }),
+            el('button', { class: 'cite', type: 'button', text: '[S' + note.number + ']',
+              'aria-label': 'View evidence from ' + note.title, onclick: () => openPage(sourcePath(deal.id, note.id)) }), use),
+          el('q', { text: quote }), warning));
+      }
       values.append(el('dt', { text: name }), value);
     }
 
@@ -231,8 +248,9 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
 
   function allFields(deal) {
     const current = currentStage(deal);
+    const suggestions = suggestionsFor(deal, stages);
     const section = el('section', { class: 'review-section' },
-      el('h2', { text: current.name + ' fields' }), stageFields(deal, current));
+      el('h2', { text: current.name + ' fields' }), stageFields(deal, current, suggestions));
     for (const stage of stages.filter(item => item !== current)) {
       const expanded = stage.id === viewingStage;
       const summary = el('summary', { text: stage.name, 'data-stage': stage.id });
@@ -243,17 +261,18 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
         host.querySelector('[data-stage="' + stage.id + '"]').focus();
       };
       section.append(el('details', { class: 'stage-history', ...(expanded ? { open: '' } : {}) },
-        summary, stageFields(deal, stage)));
+        summary, stageFields(deal, stage, suggestions)));
     }
     return section;
   }
 
   function preview(deal) {
     const brief = callBrief(deal);
-    sheet(overlay, { modal: true, title: 'Export next-call brief', intro: 'Download this brief and attach it in Claude or ChatGPT.',
+    sheet(overlay, { modal: true, title: 'Export next-call brief', intro: 'Download this brief and attach it in Claude, ChatGPT or Copilot.',
       body: [el('pre', { class: 'deal-preview', text: brief }), el('div', { class: 'row' },
         el('a', { href: 'https://claude.ai/new', target: '_blank', rel: 'noreferrer', text: 'Open Claude' }),
-        el('a', { href: 'https://chatgpt.com/', target: '_blank', rel: 'noreferrer', text: 'Open ChatGPT' }))], actions: [
+        el('a', { href: 'https://chatgpt.com/', target: '_blank', rel: 'noreferrer', text: 'Open ChatGPT' }),
+        el('a', { href: 'https://copilot.microsoft.com/', target: '_blank', rel: 'noreferrer', text: 'Open Copilot' }))], actions: [
         { label: 'Download brief (.txt)', primary: true, run: () => download(new Blob([brief], { type: 'text/plain;charset=utf-8' }), slug(deal.name) + '-next-call.txt') },
         { label: 'Close', run: close => close() },
       ] });
@@ -286,8 +305,8 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
     const prep = el('section', { class: 'review-section' }, el('h2', { text: 'Next call' }));
     const notes = deal.notes;
 
-    if (notes.length || Object.values(deal.points || {}).some(points => Object.keys(points).length)) prep.append(el('ul', { class: 'deal-questions' }, ...callQuestions(notes).map(q => el('li', { text: q }))),
-      button('Export for Claude or ChatGPT', () => preview(deal)));
+    if (notes.length || Object.values(deal.points || {}).some(points => Object.keys(points).length)) prep.append(el('ul', { class: 'deal-questions' }, ...callQuestions(notes, currentStage(deal)).map(q => el('li', { text: q }))),
+      button('Export call brief', () => preview(deal)));
     else prep.append(el('p', { class: 'muted', text: 'Add a source to prepare your brief.' }));
     const evidence = el('section', { class: 'review-section' }, el('header', { class: 'evidence-heading' },
       el('h2', { text: 'Sources (' + notes.length + ')' }), button('Add source', () => noteForm(deal))));
@@ -307,6 +326,6 @@ export function setupDealReview(host, overlay, getBrain, { openPage, selectDeal,
     confirmRemoval('Remove “' + note.title + '” from ' + deal.name + '?', () => removeNote(deal.id, note.id));
   }
 
-  return { render, pick, openReview, currentDeal: active, stageId: () => viewingStage,
+  return { render, pick, openReview, editSource: noteForm, removeSource, currentDeal: active, stageId: () => viewingStage,
     setDeals(records) { deals = records; } };
 }

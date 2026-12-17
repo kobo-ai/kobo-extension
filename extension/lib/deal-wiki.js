@@ -1,4 +1,5 @@
-import { slug, sourceURL, links, trust, stats, topicPages, titleOf } from './brain.js';
+import { dotMap } from './dot-links.js';
+import { slug, sourceURL, trust, stats, topicPages, titleOf } from './brain.js';
 import { stages } from './deals.js';
 import { el, summary } from './ui.js';
 
@@ -36,13 +37,15 @@ export function dealIndex(deals) {
 }
 
 export function drawBrainGraph(graph, brain, index, highlight) {
-  graph.set([...Object.keys(brain.files), ...index.pages.keys()], [...links(brain), ...index.edges], { highlight, pages: index.pages, topics: topicPages(brain), noteTitle: path => titleOf(brain, path) });
+  const { edges, parents, branches } = dotMap(brain, index);
+  graph.set([...Object.keys(brain.files), ...index.pages.keys()], edges, { highlight, parents, branches, pages: index.pages, topics: topicPages(brain), noteTitle: path => titleOf(brain, path) });
   graph.status(path => index.pages.has(path) ? '' : trust(brain.files[path]));
 }
 
 export function graphSummary(brain, index) {
   const counts = stats(brain);
 
+  counts.links = dotMap(brain, index).edges.length - index.edges.length;
   if (!index.deals) return summary(counts);
   const items = [[counts.files, 'file'], [index.deals, 'deal'], [index.sources, 'source'], [counts.links + index.edges.length, 'link']];
 

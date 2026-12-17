@@ -84,6 +84,10 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
   const full = await shortcut();
   ok('whole-page review uses the page title', await full.inputValue('#c-title') === 'Field report');
   await full.click('#capture button[type=submit]'); await full.locator('#saved:visible').waitFor();
+  const [savedBrain] = await Promise.all([ctx.waitForEvent('page'), full.getByRole('button', { name: 'Open Brain', exact: true }).click()]);
+  await savedBrain.locator('.inspector h2').getByText('Field report').waitFor();
+  ok('shortcut receipt opens the saved dot in Brain', savedBrain.url().includes('#brain?at='));
+  await savedBrain.close();
   const body = await full.locator('#doc').innerText();
   ok('whole-page save keeps text past 4000 characters and excludes form values', body.includes('End of report.') && !body.includes('private field value'));
   await full.click('#close-capture');

@@ -11,7 +11,7 @@ Use this copy for the Drive-enabled release. The first-upload ZIP only reserves 
 | Homepage | https://kobonow.com/ |
 | Support contact | team@kobonow.com |
 | Icon | `extension/icons/icon-128.png` |
-| Screenshots, in order | From `store/screenshots/`, use 01-save-card.png, 06-edit-before-saving.png, 02-brain.png, 03-wiki.png and 05-hidden-text-found.png. |
+| Screenshots, in order | From `store/screenshots/`, use 01-brain.png, 02-setup.png, 03-wiki.png, 04-pipeline.png and 05-deal.png. |
 
 ## Detailed description to paste
 
@@ -19,7 +19,7 @@ Save a passage from the web and find your way back to its source. Select text on
 
 Before you save, KOBO checks the selection for signs of hidden text, invisible characters and wording aimed at an AI. Review what it found in the side panel. Later, use the graph to explore connections, or open the wiki to search and edit your notes.
 
-Start with the example company or build your own collection of decisions, research and project notes. Your notes stay in this Chrome profile by default. Export them as Markdown when you want a backup or a copy for another tool.
+Start with the example company or build your own collection of decisions, research and project notes. Your notes stay in this Chrome profile by default. Export a ZIP of your Brain, deals and sources from Settings. For deal review, move cards between stages and check suggested figures against the saved quotes before accepting them.
 
 If you connect Google Drive, KOBO keeps one Google Doc up to date with your saved notes and source links. Make edits in KOBO. Each sync replaces the contents of the Doc. You can add that Doc to a Claude project through Claude’s Drive integration, or download a local snapshot for Claude Desktop. Disconnect Drive at any time.
 
@@ -63,8 +63,8 @@ Use the public HTTPS address serving the extension-specific [privacy page](../ex
 
 ## Test instructions to paste
 
-1. Open KOBO Brain from Chrome’s extensions menu. Choose “Explore a sample.” Switch between Brain, Wiki and Trust. This part works without an account.
+1. Open KOBO Brain from Chrome’s extensions menu. Choose “Explore a sample.” Select a dot in Brain, open its connections, then choose “Open in Wiki.” Under Import, expand “Scan history and checks.” This part works without an account.
 2. On https://example.com, select a sentence. Right-click “Save to KOBO brain.” Give it the title “Store review,” choose a folder and save. Open the saved page in the wiki and follow its source link.
-3. Choose “Export backup” to download Brain pages, deals and saved sources in one ZIP. “Connect Claude” → “Connect and download” creates a read-only live connector for the selected Brain pages and deals.
+3. Choose Settings → “Export backup” to download Brain pages, deals and saved sources in one ZIP. “Connect Claude” → “Connect and download” creates a read-only live connector for the selected Brain pages and deals.
 4. To test optional sync in the release build, use a Google account with Drive enabled in a signed-in Chrome profile. Choose “Google Drive sync” → “Connect Google Drive,” grant the requested permissions, and wait for “Saved to Drive.” Open the Google Doc and locate “Store review.”
 5. Edit the note in KOBO and save it. After the next sync, reopen the same Doc and verify the edit. Choose “Disconnect,” then edit the note in Chrome again. The existing Doc should retain its last synced contents. Delete the test Doc in Drive when finished.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.10.0 · preview
+
+- Preview a Brain and create linked people, departments and tools in three steps.
+- Drag a dot onto another dot to move its branch in Locked or Organic layout. Drop on the center Brain to return to the top level. Undo reverses the move.
+- Choose a parent with Save under when capturing a page or quote. Also link to adds extra connections.
+- Open Brain from a saved capture. Add children at any depth, move existing dots, or link several notes, people, topics, deals and sources at once. Full backups keep these connections.
+- Drop the generic follow-up question based on a source title from Next call and exported briefs.
+- Choose Locked or Organic layout. Inspect, edit and connect dots in Brain. Open Wiki for the file tree.
+- Use Settings for backups, restore, shortcuts and selected-page exports. Reload unpacked builds from the browser’s Extensions page.
+- Import documents by file, folder or drag and drop. Find scan history under Import.
+- Review suggested deal fields with their original quotes and get a different opening question at each stage.
+- Refresh the extension icon and store screenshots.
+
 ## 0.9.0
 
 - Open a Brain dot and choose **Delete page** to remove the page and its links.

@@ -22,6 +22,7 @@ assert manifest['version'] == json.loads((extension / 'manifest.json').read_text
 
 def pack_connector(output, config, entry_point, modules=('connector', 'pilot')):
     files = {'manifest.json': (json.dumps(config, indent=2) + '\n').encode(),
+             config['icon']: (extension / 'icons/icon-128.png').read_bytes(),
              'server.py': (desktop / entry_point).read_bytes(), 'LICENSE': (ROOT / 'LICENSE').read_bytes()}
     for name in ['pyproject.toml', 'uv.lock']:
         files[name] = (desktop / name).read_bytes()

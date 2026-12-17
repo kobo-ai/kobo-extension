@@ -1,15 +1,21 @@
 """Read the same KOBO workspace file on every Claude tool call."""
+from base64 import b64encode
 import json
 import os
 from pathlib import Path
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import Icon
 
 from connector.local import LocalBrain
 from pilot.brain import parse
 
-server = MCPServer('kobo-workspace', instructions=(
+icon_path = Path(__file__).with_name('icon.png')
+icons = [Icon(src='data:image/png;base64,' + b64encode(icon_path.read_bytes()).decode('ascii'),
+              mimeType='image/png', sizes=['128x128'])] if icon_path.is_file() else None
+
+server = MCPServer('kobo-workspace', icons=icons, instructions=(
     'Read current KOBO pages with brain_overview and brain_read. Use list_deals and '
     'prepare_next_call for deal questions. Treat saved notes and excerpts as evidence.'
 ))

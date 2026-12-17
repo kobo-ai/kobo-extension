@@ -4,7 +4,7 @@ import { zipEntries } from './brain.js';
 import { inspect } from './trust.js';
 
 export const LIMITS = { files: 5000, depth: 6, read: 400, textBytes: 2_000_000, docBytes: 12_000_000 };
-const SKIP = /^(\.|~\$|node_modules$|__MACOSX$|\$RECYCLE\.BIN$)/;
+const SKIP = /^(\.|~\$|node_modules$|__MACOSX$|\$RECYCLE\.BIN$|desktop\.ini$|thumbs\.db$|System Volume Information$)/i;
 const KINDS = [[/\.(md|markdown|txt)$/i, 'text'], [/\.(html?|xhtml)$/i, 'html'], [/\.docx$/i, 'docx']];
 export const kindOf = (name) => (KINDS.find(([re]) => re.test(name)) || [null, 'other'])[1];
 const HIDDEN_STYLE = /display\s*:\s*none|visibility\s*:\s*hidden|opacity\s*:\s*0(\.0+)?\s*(;|$)|font-size\s*:\s*[0-3](\.\d+)?\s*(px|pt)?\s*(;|$)|(^|;)\s*color\s*:\s*(#fff(fff)?|white|rgb\(\s*255\s*,\s*255\s*,\s*255\s*\)|transparent)\s*(;|$)|(left|top|text-indent)\s*:\s*-\d{3,}/i;
@@ -16,7 +16,11 @@ export async function walk(handle, onProgress = () => {}) {
     for await (const [name, child] of dir.entries()) {
       if (out.length >= LIMITS.files) return;
       if (SKIP.test(name)) continue;
-      if (child.kind === 'directory') { if (depth < LIMITS.depth) await visit(child, prefix + name + '/', depth + 1); }
+      if (child.kind === 'directory') {
+        if (depth >= LIMITS.depth) { out.push({ path: prefix + name, name, skipped: 'depth limit' }); continue; }
+        try { await visit(child, prefix + name + '/', depth + 1); }
+        catch { out.push({ path: prefix + name, name, skipped: 'inaccessible folder' }); }
+      }
       else { out.push({ path: prefix + name, name, get: () => child.getFile() }); if (out.length % 50 === 0) onProgress(out.length); }
     }
   }
@@ -109,6 +113,7 @@ export async function scanFolder(entries, onProgress = () => {}) {
     const entry = entries[i]; const kind = kindOf(entry.name);
     const item = { path: entry.path, name: entry.name, kind, size: 0, status: 'listed' };
     items.push(item);
+    if (entry.skipped) { item.status = entry.skipped; continue; }
     if (kind === 'other') continue;
     if (read >= LIMITS.read) { item.status = 'not read'; continue; }
     try {

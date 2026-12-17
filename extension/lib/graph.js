@@ -1,14 +1,17 @@
 // Living graph of the brain: files are dots, wikilinks are lines, the KOBO brain is the hub.
 import { svg, mark } from './mark.js';
 import { topicGroups, topicLayout } from './topic-layout.js';
+import { branchDrag } from './graph-drag.js';
+import { lockedLayout } from './locked-layout.js';
 import { display } from './brain.js';
 
 const GREEN = '#00764a', GREY = '#6b7a6c';
 
 export class Graph {
-  /** @param host element to draw into. options: { labels, onOpen(path) } */
-  constructor(host, { labels = true, onOpen = () => {} } = {}) {
-    this.host = host; this.labels = labels; this.onOpen = onOpen;
+  /** @param host element to draw into. options: { labels, onOpen(path), onMove(child, parent, previous) } */
+  constructor(host, { labels = true, onOpen = () => {}, onMove } = {}) {
+    this.host = host; this.labels = labels; this.onOpen = onOpen; this.onMove = onMove;
+    this.parents = new Map();
     this.groups = [];
     this.members = new Set();
     this.topicBounds = [];
@@ -37,31 +40,97 @@ export class Graph {
     const logo = mark({ stroke: 16, className: 'hub-mark' });
     logo.setAttribute('x', -34); logo.setAttribute('y', -31); logo.setAttribute('width', 68); logo.setAttribute('height', 62);
     this.hub.appendChild(logo);
-    const title = svg('title', {}, this.hub); title.textContent = 'README.md, the index of this brain';
+    const title = svg('title', {}, this.hub); title.textContent = 'Brain overview';
+    this.hub.setAttribute('role', 'button');
+    this.hub.setAttribute('tabindex', '0');
+    this.hub.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); this.onOpen('README.md'); }
+    });
     this.hub.addEventListener('click', () => this.onOpen('README.md'));
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(host);
     this.resize();
     this.root.addEventListener('pointermove', (e) => this.move(e));
-    this.root.addEventListener('pointerup', () => this.release());
-    this.root.addEventListener('pointerleave', () => this.release());
+    this.root.classList.toggle('can-move', Boolean(onMove));
+    this.root.addEventListener('pointerup', e => this.release(e));
+    for (const event of ['pointercancel', 'lostpointercapture']) {
+      this.root.addEventListener(event, e => { if (this.drag?.id === e.pointerId) this.release(); });
+    }
+    this.cancelDrag = e => { if (e.type === 'blur' || e.key === 'Escape') this.release(); };
+  }
+
+  setLocked(locked) {
+    this.release();
+    this.locked = locked;
+    this.root.classList.toggle('is-locked', locked);
+    this.resize();
   }
 
   resize() {
     const box = this.host.getBoundingClientRect();
-    const oldW = this.w, oldH = this.h;
+    const oldW = this.w, oldH = this.h, oldCenter = this.center;
+    this.center = null;
     this.w = Math.max(240, box.width); this.h = Math.max(140, box.height);
+    if (this.locked) {
+      // Keep labels readable and let long branches overflow the viewport.
+      const fit = Math.min(1, this.w / 480);
+      this.w /= fit;
+      this.h /= fit;
+      this.measure.font = '600 13px Inter, sans-serif';
+      const layout = lockedLayout(this.nodes, this.parents, this.w, this.h,
+        path => this.measure.measureText(this.nodes.get(path).captionText || this.noteTitle(path)).width);
+      this.w = layout.width;
+      this.center = layout.center;
+      this.h = layout.height;
+      this.root.style.height = this.h * fit + 'px';
+      this.root.style.width = this.w * fit + 'px';
+      if (box.width && this.center !== oldCenter) {
+        this.host.scrollLeft = this.center * fit - box.width / 2;
+      }
+      for (const [path, slot] of layout.slots) {
+        const node = this.nodes.get(path);
+        node.x = slot.x; node.y = slot.y; node.vx = 0; node.vy = 0;
+        const title = node.captionText || this.noteTitle(path);
+        let label = title;
+        while (label && this.measure.measureText(label).width > slot.labelWidth - 10) label = label.slice(0, -1);
+        node.label.textContent = label === title ? title : label.trimEnd() + '…';
+        node.tip.textContent = title;
+        node.label.setAttribute('x', (slot.outward || 0) * 13);
+        node.label.setAttribute('y', slot.outward ? 4 : 23);
+        node.label.setAttribute('text-anchor', slot.outward ? (slot.outward < 0 ? 'end' : 'start') : 'middle');
+        node.el.classList.toggle('branch', !slot.outward);
+        node.el.toggleAttribute('data-leaf', slot.depth > 1);
+        node.el.dataset.depth = slot.depth;
+      }
+    } else {
+      this.root.style.removeProperty('width');
+      this.root.style.removeProperty('height');
+    }
     // Keep the layout when the area changes size instead of piling dots against one edge.
-    if (oldW && oldH && (oldW !== this.w || oldH !== this.h)) for (const n of this.nodes.values()) { n.x = (n.x / oldW) * this.w; n.y = (n.y / oldH) * this.h; }
+    if (!this.locked && oldW && oldH && (oldW !== this.w || oldH !== this.h)) for (const n of this.nodes.values()) { n.x = (n.x / oldW) * this.w; n.y = (n.y / oldH) * this.h; }
     this.root.setAttribute('viewBox', `0 0 ${this.w} ${this.h}`);
     this.scale = Math.min(1.25, Math.max(0.55, Math.min(this.w / 760, this.h / 560)));
-    this.hub.setAttribute('transform', `translate(${this.w / 2} ${this.h / 2}) scale(${this.scale})`);
-    this.layoutTopics();
+    this.hub.setAttribute('transform', `translate(${this.center ?? this.w / 2} ${this.h / 2}) scale(${this.scale})`);
+    if (!this.locked) {
+      for (const node of this.nodes.values()) {
+        if (!node.el.hasAttribute('data-leaf') && !node.el.classList.contains('branch')) continue;
+        node.el.classList.remove('branch');
+        node.el.removeAttribute('data-leaf');
+        delete node.el.dataset.depth;
+        node.label.setAttribute('x', '0');
+        node.label.setAttribute('y', '22');
+        node.label.setAttribute('text-anchor', 'middle');
+        node.label.textContent = node.captionText || this.noteTitle(node.path);
+      }
+      this.layoutTopics();
+    }
     this.start();
   }
 
   /** Replace the data. Paths that were not there before grow in. */
-  set(paths, edges, { highlight = null, pages, topics = [], noteTitle = display } = {}) {
+  set(paths, edges, { highlight = null, pages, topics = [], parents = new Map(), branches = [], noteTitle = display } = {}) {
+    this.release();
+    this.parents = parents;
     const keep = new Set(paths.filter((p) => p !== 'README.md'));
     for (const [path, node] of this.nodes) if (!keep.has(path)) { node.el.remove(); this.nodes.delete(path); }
     const fresh = this.nodes.size > 0;
@@ -83,8 +152,18 @@ export class Graph {
         node.x = parent.x + Math.cos(angle) * 55 * this.scale;
         node.y = parent.y + Math.sin(angle) * 55 * this.scale;
       }
-      el.addEventListener('pointerdown', (e) => { if (this.picking) return; this.drag = { node, moved: false }; el.setPointerCapture?.(e.pointerId); e.preventDefault(); });
-      el.addEventListener('click', () => { if (!this.dragged) this.onOpen(path); });
+      el.dataset.path = path;
+      el.addEventListener('pointerdown', e => {
+        if (this.drag || !e.isPrimary || e.button !== 0) return;
+        this.dragged = false;
+        if (this.picking || (this.locked && !this.onMove)) return;
+        this.drag = { node, id: e.pointerId, x: e.clientX, y: e.clientY };
+        el.setPointerCapture(e.pointerId);
+        window.addEventListener('keydown', this.cancelDrag);
+        window.addEventListener('blur', this.cancelDrag);
+        e.preventDefault();
+      });
+      el.addEventListener('click', e => { if (!this.dragged || !e.detail) this.onOpen(path); });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.onOpen(path); } });
       this.nodes.set(path, node);
       if (fresh) setTimeout(() => el.classList.remove('is-new'), 2400);
@@ -93,6 +172,7 @@ export class Graph {
       const node = this.nodes.get(path);
       const full = page.note ? page.note.title + ' · Source ' + page.ref + ' for ' + page.deal.name : page.deal.name + ' · Deal';
       if (node.caption === full) continue;
+      node.captionText = page.label;
       node.caption = full;
       node.el.dataset.kind = page.kind;
       node.el.querySelector('title').textContent = full;
@@ -102,6 +182,7 @@ export class Graph {
     }
     for (const { path, name } of topics) {
       const node = this.nodes.get(path);
+      node.captionText = name;
       node.caption = 'Topic ' + name;
       node.el.dataset.kind = 'topic';
       node.el.querySelector('.label').textContent = name.length > 32 ? name.slice(0, 31) + '…' : name;
@@ -110,10 +191,16 @@ export class Graph {
     }
     this.root.classList.toggle('with-labels', this.labels);
     this.edges = edges.filter(([a, b]) => (this.nodes.has(a) || a === 'README.md') && (this.nodes.has(b) || b === 'README.md'));
-    this.groups = topicGroups(topics, this.edges, pages);
+    this.groups = topicGroups(topics, this.edges, pages, new Map(branches));
     this.members = new Set(this.groups.flatMap(group => group.notes));
     this.noteTitle = noteTitle;
-    this.layoutTopics();
+    for (const node of this.nodes.values()) {
+      if (node.caption || node.slot?.outward) continue;
+      const title = noteTitle(node.path);
+      node.label.textContent = title.length > 32 ? title.slice(0, 31) + '…' : title;
+      node.tip.textContent = title;
+    }
+    if (this.locked) this.resize(); else this.layoutTopics();
     this.select(highlight);
     this.heat = 1; this.start();
   }
@@ -162,7 +249,7 @@ export class Graph {
   status(of) { for (const [p, node] of this.nodes) { const s = of(p); node.el.classList.toggle('had-hidden', s === 'cleaned'); node.el.classList.toggle('is-unscanned', s === 'unscanned'); } }
 
   select(path) {
-    this.highlightedPage = this.nodes.get(path)?.el.dataset.kind || this.members.has(path) ? path : null;
+    this.highlightedPage = this.nodes.has(path) ? path : null;
     const neighbors = new Set();
     if (this.highlightedPage) {
       for (const [a, b] of this.edges) {
@@ -175,10 +262,19 @@ export class Graph {
       node.el.classList.toggle('is-related', neighbors.has(p));
     }
     this.start();
+    if (this.locked && this.host.clientWidth && !this.host.inert) requestAnimationFrame(() => this.reveal());
+  }
+
+  reveal() {
+    if (!this.locked || !this.host.clientWidth || this.host.inert) return;
+    const target = this.nodes.get(this.highlightedPage)?.el || this.hub;
+    target.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
 
   topicSelection(selected, connected = new Set()) {
+    this.release();
     this.picking = Boolean(selected);
+    this.root.classList.toggle('can-move', !!this.onMove && !this.picking);
     this.start();
     for (const [path, { el, caption }] of this.nodes) {
       if (!selected) {
@@ -187,23 +283,42 @@ export class Graph {
         el.setAttribute('aria-label', 'Open ' + (caption || path));
         continue;
       }
-      const disabled = Boolean(el.dataset.kind) || connected.has(path);
+      const disabled = connected.has(path);
       el.setAttribute('aria-disabled', String(disabled));
       el.setAttribute('aria-pressed', String(selected.has(path) || connected.has(path)));
       el.setAttribute('aria-label', (connected.has(path) ? 'Already linked ' : disabled ? '' : 'Select ') + (caption || path));
     }
   }
 
-  point(name) { return name === 'README.md' ? { x: this.w / 2, y: this.h / 2 } : this.nodes.get(name); }
+  point(name) { return name === 'README.md' ? { x: this.center ?? this.w / 2, y: this.h / 2 } : this.nodes.get(name); }
 
   move(e) {
-    if (!this.drag) return;
-    const box = this.root.getBoundingClientRect();
-    const node = this.drag.node; this.drag.moved = true;
-    node.x = (e.clientX - box.left) * (this.w / box.width); node.y = (e.clientY - box.top) * (this.h / box.height); node.vx = node.vy = 0;
+    const d = this.drag;
+    if (!d || e.pointerId !== d.id) return;
+    if (!d.moved && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 5) return;
+    d.moved = true;
+    if (!this.onMove) this.position(d.node, e);
+    else if (d.preview) d.preview.move(e);
+    else d.preview = branchDrag(this, d.node, e);
+  }
+
+  position(node, e) {
+    const point = new DOMPoint(e.clientX, e.clientY).matrixTransform(this.root.getScreenCTM().inverse());
+    node.x = point.x; node.y = point.y; node.vx = node.vy = 0;
     this.heat = Math.max(this.heat, 0.5); this.start();
   }
-  release() { this.dragged = !!(this.drag && this.drag.moved); this.drag = null; setTimeout(() => { this.dragged = false; }, 0); }
+
+  release(e) {
+    const d = this.drag;
+    if (!d || (e && e.pointerId !== d.id)) return;
+    this.drag = null;
+    window.removeEventListener('keydown', this.cancelDrag);
+    window.removeEventListener('blur', this.cancelDrag);
+    if (d.node.el.hasPointerCapture(d.id)) d.node.el.releasePointerCapture(d.id);
+    this.dragged = !!d.moved;
+    d.preview?.finish(e);
+    this.start();
+  }
 
   start() { if (!this.running) { this.running = true; requestAnimationFrame(() => this.step()); } }
 
@@ -211,6 +326,16 @@ export class Graph {
     const nodes = [...this.nodes.values()]; const cx = this.w / 2, cy = this.h / 2, s = this.scale;
     this.tick += 1; this.heat = Math.max(this.still || this.paused ? 0 : 0.06, (this.heat || 0) * 0.985);
     const spaceLabels = this.groups.length && this.labels && nodes.length <= 60;
+    if (!this.locked && !(this.onMove && this.drag)) this.simulate(nodes, cx, cy, s, spaceLabels);
+    for (const n of nodes) n.el.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`);
+    this.drawEdges();
+    if (this.locked || this.picking || ((this.still || this.paused) && this.heat <= 0.02 && !this.drag)) { this.running = false; return; }
+    if (document.hidden) { this.running = false; document.addEventListener('visibilitychange', () => this.start(), { once: true }); return; }
+    if (nodes.length > 60 && !this.drag) setTimeout(() => requestAnimationFrame(() => this.step()), 40);
+    else requestAnimationFrame(() => this.step());
+  }
+
+  simulate(nodes, cx, cy, s, spaceLabels) {
     for (const n of nodes) {
       if (this.drag && this.drag.node === n) continue;
       let fx = 0, fy = 0;
@@ -259,8 +384,10 @@ export class Graph {
         n.x += n.vx; n.y += n.vy;
       }
       n.x = Math.min(this.w - 24, Math.max(24, n.x)); n.y = Math.min(this.h - 30, Math.max(20, n.y));
-      n.el.setAttribute('transform', `translate(${n.x.toFixed(1)} ${n.y.toFixed(1)})`);
     }
+  }
+
+  drawEdges() {
     const spokes = [], links = [], selected = [], cross = [];
     const inspected = this.focusedMember || this.hoveredMember || this.highlightedPage;
     for (const [a, b] of this.edges) {
@@ -268,10 +395,19 @@ export class Graph {
       const index = a === 'README.md' || b === 'README.md';
       const hasMember = this.members.has(a) || this.members.has(b);
       // The topic already connects its members to the hub.
-      if (index && hasMember) continue;
+      if (index && (this.parents.has(a) || this.parents.has(b) || (!this.locked && hasMember))) continue;
       const membership = p.el?.dataset.kind === 'topic' || q.el?.dataset.kind === 'topic';
-      const group = index ? spokes : hasMember && !membership ? cross : links;
-      const segment = `M${p.x.toFixed(1)} ${p.y.toFixed(1)}L${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
+      const lateral = this.locked ? this.parents.get(a) !== b && this.parents.get(b) !== a : hasMember && !membership;
+      const group = index ? spokes : lateral ? cross : links;
+      let curve = 'L';
+      if (this.locked && group === cross) {
+        const midX = (p.x + q.x) / 2, midY = (p.y + q.y) / 2;
+        const bend = Math.min(150, Math.hypot(q.x - p.x, q.y - p.y) * .32);
+        const horizontal = Math.abs(q.x - p.x) > Math.abs(q.y - p.y);
+        curve = horizontal ? `Q${midX} ${midY + (midY < this.h / 2 ? -bend : bend)} `
+          : `Q${midX + (midX < this.center ? bend : -bend)} ${midY} `;
+      }
+      const segment = `M${p.x.toFixed(1)} ${p.y.toFixed(1)}${curve}${q.x.toFixed(1)} ${q.y.toFixed(1)}`;
       group.push(segment);
       if (a === inspected || b === inspected) selected.push(segment);
     }
@@ -279,10 +415,5 @@ export class Graph {
     this.spokes.setAttribute('d', spokes.join(''));
     this.crossLinks.setAttribute('d', cross.join(''));
     this.links.setAttribute('d', links.join(''));
-    if (this.picking || ((this.still || this.paused) && this.heat <= 0.02 && !this.drag)) { this.running = false; return; }
-    if (document.hidden) { this.running = false; document.addEventListener('visibilitychange', () => this.start(), { once: true }); return; }
-    // Leave time for input and painting when hundreds of SVG elements move together.
-    if (nodes.length > 60 && !this.drag) setTimeout(() => requestAnimationFrame(() => this.step()), 40);
-    else requestAnimationFrame(() => this.step());
   }
 }

@@ -11,20 +11,20 @@ Use the standard download unless I’m in the Drive pilot.
 Help me unzip it into a folder I’ll keep. In Chrome or Dia, open the browser’s Extensions page, turn on Developer mode, click Load unpacked, and choose the extracted folder containing manifest.json. Finish by having me open KOBO Brain from the extensions menu.
 
 UPDATE KOBO
-For a beta tester, start with “Open KOBO → Update extension.” On a small screen, it’s under Library. Continue with the ZIP named in the dialog. If I’ve sent a screenshot, use the filename and installed version you can see. If the edition is unknown, tell me to download the file named in my dialog. Use the filename shown without asking me to repeat it.
-If you can verify the release version, compare it with my installed version when known. If mine is the same or newer, stop there. Otherwise guide me to the matching beta download. If you cannot verify a newer release, tell me KOBO checks the version on reload and to proceed only with a newer build for my edition.
+For an unpacked beta, read the edition and version from my screenshot when visible. Otherwise use KOBO → Settings, under Library on small screens. Local uses the standard ZIP. Drive uses the Drive pilot ZIP. If my older build lacks Settings, use the ZIP name shown in the old update dialog or ask whether I installed the Drive pilot.
+Compare the latest release with my installed version if possible. If mine is the same or newer, stop there. Otherwise give me the matching link above. If you cannot verify a newer version, have me compare the versions before replacing any files.
 Save any open edits. Copy the extracted files into the original extension folder, replacing the old files so manifest.json stays in the same place. Keep the same browser profile and installed extension. If I’m unsure which folder is the original, pause and help me identify it before copying anything. Uninstalling can erase my local notes and deals.
-Choose Reload extension, or use Reload on KOBO’s card on the browser’s Extensions page. Reopen KOBO and check the installed version and one familiar note or deal.
+Use Reload on KOBO’s card on the browser’s Extensions page. Reopen KOBO and check the installed version and one familiar note or deal.
 
 BACK UP OR MOVE TO A NEW BROWSER
-In the browser profile that has my notes and deals, save open edits. Open KOBO → Export backup (under Library on small screens). Find kobo-backup.zip in Downloads and keep it somewhere private. It contains my Brain pages, topics, deals, stages and saved sources. For a backup alone, finish here.
+In the browser profile that has my notes and deals, save open edits. Open KOBO → Settings → Export backup (under Library on small screens). On older builds, Export backup may be directly in the sidebar. Find kobo-backup.zip in Downloads and keep it somewhere private. It contains my Brain pages, topics, deals, stages and saved sources. For a backup alone, finish here.
 If I see Export Brain notes instead, that older ZIP contains only Markdown pages. Guide me through UPDATE KOBO in the original profile and folder, then have me choose Export backup while my deals are still there.
 For a move, keep the old installation until I’ve verified the restore. Install the same edition in the new browser or profile using INSTALL KOBO. If I’m moving computers, copy the backup ZIP to the new computer. Leave it zipped and follow RESTORE below.
 
 RESTORE
-In the destination browser, open KOBO. Choose Restore backup on the welcome screen or Import backup in the sidebar. Select my saved kobo-backup.zip. KOBO scans the text. If it flags wording, let me review it and choose what to keep.
+In the destination browser, open KOBO. Choose Restore backup on the welcome screen or Settings → Restore backup. On older builds, use Import backup in the sidebar. Select my saved kobo-backup.zip. KOBO scans the text. If it flags wording, let me review it and choose what to keep.
 If KOBO asks “Replace your workspace?”, explain that restoring replaces the destination’s Brain and pipeline. If I have work there to keep, choose Back up current workspace and save that ZIP separately. Choose Replace workspace only when I intend to replace those contents.
-If all I have is an older notes-only ZIP, I can import it to restore pages. Existing destination deals stay in place. To bring over my old deals, use Export backup in the original profile if it’s still available.
+If all I have is an older notes-only ZIP, I can import it to restore pages. Existing destination deals stay in place. To bring over my old deals, use Settings → Export backup in the original profile if it’s still available.
 After a move, have me open a familiar Brain note, then a deal in its expected pipeline stage and one of its saved sources. If anything is missing, keep the original installation and backup while we check. Set up Claude or Drive again in the new profile if I used them.
 
 UNINSTALL KOBO

@@ -1,6 +1,8 @@
 import { BRAIN_KEY, PATH, exportZip, importMarkdown, sourceURL, zipEntries } from './brain.js';
 import { DEALS_KEY, currentStage, readDeals, stages } from './deals.js';
 import { scanText } from './scan.js';
+import { dotMap } from './dot-links.js';
+import { dealIndex } from './deal-wiki.js';
 import { download } from './ui.js';
 
 const manifestPath = 'KOBO Backup/workspace.json';
@@ -16,6 +18,9 @@ export async function downloadBackup() {
   const pages = Object.fromEntries(Object.entries(brain.files).map(([path, { updated, scan, folderScan }]) =>
     [path, { updated, folderScan, removed: scan?.removed || 0, kept: scan?.kept || 0 }]));
   const manifest = { format, company: brain.company, pages, deals: readDeals(state[DEALS_KEY]).map(deal => ({ ...deal, stage: currentStage(deal).id })) };
+  const { connections, branches } = dotMap(brain, dealIndex(manifest.deals));
+  if (connections.length) manifest.connections = connections;
+  if (branches.length) manifest.branches = branches;
   const encoder = new TextEncoder();
   const entry = { name: encoder.encode(manifestPath), data: encoder.encode(JSON.stringify(manifest)) };
   download(exportZip(brain, 'KOBO Brain', [entry]), 'kobo-backup.zip');
@@ -106,6 +111,15 @@ export async function readBackup(buffer, keepWording = false) {
     file.scan.removed += meta.removed;
     file.scan.kept = Math.max(file.scan.kept || 0, meta.kept);
   }
+  for (const field of ['connections', 'branches']) {
+    if (data[field] === undefined) continue;
+    requireValid(Array.isArray(data[field]) && data[field].every(pair =>
+      Array.isArray(pair) && pair.length === 2 && pair.every(id => typeof id === 'string')));
+    result.brain[field] = data[field];
+  }
+  const map = dotMap(result.brain, dealIndex(deals));
+  requireValid(map.branches.length === (data.branches?.length || 0));
+  for (const [a,b] of data.connections || []) requireValid(a !== b && map.paths.has(a) && map.paths.has(b));
   return { ...result, found: result.found.concat(found), deals };
 }
 

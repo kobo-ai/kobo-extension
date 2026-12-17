@@ -1,11 +1,13 @@
 // A note can belong to several topics. Give it one position but draw every membership.
-export function topicGroups(topics, edges, pages) {
+export function topicGroups(topics, edges, pages, branches = new Map()) {
   const members = new Map(topics.map(({ path }) => [path, []]));
   const owners = new Map();
   for (const [a, b] of edges) {
     const topic = members.has(a) ? a : b;
     const note = topic === a ? b : a;
     if (!members.has(topic) || members.has(note) || note === 'README.md' || pages?.has(note)) continue;
+    // A cross-link to a topic must not pull a moved dot back to its old group.
+    if (branches.has(note) && branches.get(note) !== topic) continue;
     if (!owners.has(note) || topic < owners.get(note)) owners.set(note, topic);
   }
   for (const [note, topic] of owners) members.get(topic).push(note);

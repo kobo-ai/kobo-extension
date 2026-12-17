@@ -21,7 +21,14 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
   });
   const brain = await ctx.newPage(); brain.on('pageerror', (e) => errors.push('brain: ' + e.message));
   await brain.goto(`chrome-extension://${id}/brain.html`); await brain.click('#start-own'); await brain.fill('#k-company', 'Harbor Seed'); await brain.fill('#k-name', 'Anna Weiss');
-  await brain.fill('#k-deciding', 'Fund IV commitment'); await brain.check('input[name=raising][value=yes]'); await brain.fill('#k-investors', 'Northwind, Kora Capital, Atlas VC'); await brain.click('#kick-form button[type=submit]'); await brain.waitForSelector('#kickoff', { state: 'hidden' });
+
+  await brain.click('#kick-next'); await brain.click('#kick-next'); await brain.check('input[name=ai][value=Claude]');
+  await brain.click('#kick-next'); await brain.waitForSelector('#kickoff', { state: 'hidden' });
+  await brain.evaluate(async names => {
+    const B = await import('./lib/brain.js');
+    await B.changeBrain(b => { for (const title of names) B.capture(b, { type: 'investor', title, text: 'Intro call' }); });
+  }, ['Northwind', 'Kora Capital', 'Atlas VC']);
+  await brain.selectOption('#layout', 'organic');
   const panel = await ctx.newPage(); panel.on('pageerror', (e) => errors.push('panel: ' + e.message)); await panel.goto(`chrome-extension://${id}/sidepanel.html`);
   const store = () => panel.evaluate(() => chrome.storage.local.get(null));
   let saves = 0, alarms = 0; const t0 = Date.now(); const types = ['note', 'decision', 'project', 'person', 'investor', 'question'];
@@ -63,6 +70,7 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
   await brain.click('#new-note'); ok('new note still opens at the limit (saving will say the brain is full)', await brain.locator('#n-text').isVisible());
   await brain.fill('#n-text', 'One more.'); await brain.locator('#sheet .btn.primary').click(); await brain.waitForSelector('.scan-card'); await brain.click('.scan-card').catch(() => {}); await brain.waitForSelector('#error:not([hidden])', { timeout: 6000 });
   ok('full brain: message tells the user what to do', /200 files/.test(await brain.textContent('#error')), await brain.textContent('#error'));
+  await brain.click('#settings');
   const [dl] = await Promise.all([brain.waitForEvent('download'), brain.click('#export')]); const zip = path.join(copy, 'big.zip'); await dl.saveAs(zip);
   console.log(`  stored ${Math.round(grow.bytes / 1024)} KB for 200 files, export ${Math.round(fs.statSync(zip).size / 1024)} KB, save ${grow.saved.toFixed(0)} ms`);
   ok('extension made no network request all day', outside.length === 0, outside.join(' '));

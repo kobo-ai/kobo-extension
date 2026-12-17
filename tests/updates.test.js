@@ -22,26 +22,19 @@ async function run() {
     const page = await ctx.newPage();
     await page.goto(url);
     await page.getByRole('button', { name: 'Explore a sample' }).click();
-    await page.locator('#files li').first().waitFor();
+    await page.locator('#graph .node').first().waitFor();
     const snapshot = () => chrome.storage.local.get('kobo.brain').then(data => data['kobo.brain']);
     const brain = await sw.evaluate(snapshot);
     assert.ok(Object.keys(brain.files).length);
-    await page.getByRole('button', { name: 'Update extension' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Update extension' });
-    assert.match(await dialog.innerText(), new RegExp(manifest.oauth2 ? 'kobo-drive-pilot.zip' : 'kobo-extension.zip'));
-    assert.equal(await dialog.getByRole('link').getAttribute('href'), 'https://github.com/verun-ai/kobo-extension/releases');
-    const reload = dialog.getByRole('button', { name: 'Reload extension' });
-    await reload.click();
-    await dialog.getByText('No newer version', { exact: false }).waitFor();
-    await fs.writeFile(manifestPath, JSON.stringify({ ...manifest, name: 'Other edition', version: nextVersion }));
-    await reload.click();
-    await dialog.getByText('These files belong to a different edition.', { exact: false }).waitFor();
+    await page.click('#settings');
+    assert.equal(await page.getByRole('button', { name: 'Update extension' }).count(), 0);
+    assert.ok((await page.textContent('#edition')).includes(manifest.version));
     await fs.writeFile(manifestPath, JSON.stringify({ ...manifest, version: nextVersion }));
     const management = await ctx.newPage();
     await management.goto('chrome://extensions');
     await management.evaluate(() => chrome.developerPrivate.updateProfileConfiguration({ inDeveloperMode: true }));
     const id = new URL(url).hostname;
-    await reload.click();
+    await management.evaluate(id => chrome.developerPrivate.reload(id), id);
     const info = await management.evaluate(async ({ id, nextVersion }) => {
       let info;
       for (let attempt = 0; attempt < 50; attempt++) {
@@ -56,7 +49,7 @@ async function run() {
     await reopened.goto(url);
     assert.equal(await reopened.evaluate(() => chrome.runtime.getManifest().version), nextVersion);
     assert.deepEqual(await reopened.evaluate(snapshot), brain);
-    console.log('Update dialog, edition check, real extension restart and saved brain passed.');
+    console.log('Settings version, real extension restart and saved brain passed.');
   } finally {
     if (ctx) await ctx.close();
     await fs.rm(temp, { recursive: true, force: true });
