@@ -12,6 +12,15 @@ export async function runChecks(action) {
   const decode = s => Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
   if (await ask('phase') === 0) {
     check(!document.querySelector('#welcome').hidden, 'First launch');
+    const original = koboMac.pickDrive;
+    koboMac.pickDrive = async () => ({files:[{id:'sample-doc',name:'Budget',body:'Test document'}]});
+    document.querySelector('#welcome-drive').click();
+    await new Promise(resolve=>setTimeout(resolve,80));
+    check(document.querySelector('.drive-review select')?.value === '+Finance','Drive branch preview');
+    document.querySelector('#sheet dialog button.primary').click();
+    for (let i=0;i<60 && !document.querySelector('#sheet').hidden;i++) await new Promise(resolve=>setTimeout(resolve,50));
+    check((await load()).files['documents/budget.md']?.driveId === 'sample-doc','Drive import');
+    koboMac.pickDrive = original;
     await save(demo());
     const id = await createDeal('Test company');
     await saveDealNote(id,{title:'Source',text:'Proof',url:'example.org'});

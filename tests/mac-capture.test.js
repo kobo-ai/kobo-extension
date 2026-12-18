@@ -22,7 +22,12 @@ async function run() {
     execFileSync('ditto',[process.argv[2],app]);
     const pairSource = temp+'/Pairing.swift';
     fs.writeFileSync(pairSource,fs.readFileSync(source+'/Pairing.swift','utf8').replaceAll('com.kobonow.brain',name).replaceAll('49723',String(testPort)));
-    execFileSync('xcrun',['swiftc','-D','CAPTURE_TEST','main.swift','Store.swift','Checks.swift','IPC.swift','Server.swift',pairSource,'-o',bin+'/KOBOBrain'],{cwd:source});
+    const driveSource = temp+'/Drive.swift';
+    // Replace only the interactive Google boundary in the disposable test app.
+    fs.writeFileSync(driveSource,fs.readFileSync(source+'/Drive.swift','utf8').replace(
+      'func start(_ callback:@escaping(Object)->Void) {',
+      'func start(_ callback:@escaping(Object)->Void) { callback(["files":[["id":"fixture","name":"Travel budget","body":"Sample text"]]]) }; func unused(_ callback:@escaping(Object)->Void) {'));
+    execFileSync('xcrun',['swiftc','-D','CAPTURE_TEST','main.swift','Store.swift','Checks.swift','IPC.swift','Server.swift',pairSource,driveSource,'-o',bin+'/KOBOBrain'],{cwd:source});
     execFileSync('codesign',['--force','--sign','-',app]);
     child = spawn(bin+'/KOBOBrain',['--self-test',pairing?'--pair':'--capture'],{stdio:['pipe','pipe','inherit']});
     const lines = readline.createInterface({input:child.stdout})[Symbol.asyncIterator]();
@@ -128,6 +133,12 @@ async function run() {
     await brain.goto(base+'brain.html#brain');
     await brain.locator('#mac-label:visible').waitFor();
     await brain.locator('#welcome:visible').waitFor();
+    await brain.click('#welcome-drive');
+    await brain.getByRole('button',{name:'Add 1 file to Brain'}).waitFor();
+    assert.equal(await brain.locator('.drive-review select').inputValue(),'+Finance');
+    await brain.getByRole('button',{name:'Cancel',exact:true}).click();
+    assert.equal(fs.existsSync(workspace),false);
+    console.log('PASS paired browser → native host → Mac Drive review and cancellation');
     const web = await ctx.newPage();
     await web.route('https://article.example/',route=>route.fulfill({contentType:'text/html',body:'<p>Selected claim</p><p>'+'data '.repeat(1400)+'final sentence</p>'}));
     await web.goto('https://article.example/');

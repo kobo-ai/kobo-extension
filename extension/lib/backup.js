@@ -19,8 +19,8 @@ export async function downloadBackup() {
 
 export function backupBlob(state) {
   const brain = state[BRAIN_KEY] || { files: {}, company: '' };
-  const pages = Object.fromEntries(Object.entries(brain.files).map(([path, { updated, scan, folderScan, sharedKey }]) =>
-    [path, { updated, folderScan, sharedKey, removed: scan?.removed || 0, kept: scan?.kept || 0 }]));
+  const pages = Object.fromEntries(Object.entries(brain.files).map(([path, { updated, scan, folderScan, driveId, sharedKey }]) =>
+    [path, { updated, folderScan, driveId, sharedKey, removed: scan?.removed || 0, kept: scan?.kept || 0 }]));
   const manifest = { format, company: brain.company, pages, deals: readDeals(state[DEALS_KEY]).map(deal => ({ ...deal, stage: currentStage(deal).id })) };
   const { connections, branches } = dotMap(brain, dealIndex(manifest.deals));
   if (connections.length) manifest.connections = connections;
@@ -104,6 +104,7 @@ export async function readBackup(buffer, keepWording = false) {
     const meta = data.pages[path];
     requireValid(meta);
     if (typeof meta.sharedKey === 'string' && /^[a-f0-9]{64}$/.test(meta.sharedKey)) file.sharedKey = meta.sharedKey;
+    if (typeof meta.driveId === 'string' && /^[a-zA-Z0-9_-]{1,200}$/.test(meta.driveId) && path.startsWith('documents/')) file.driveId = meta.driveId;
     if (meta.folderScan !== undefined) {
       const scan = meta.folderScan;
       requireValid(path.startsWith('documents/') && object(scan) && typeof scan.id === 'string' &&

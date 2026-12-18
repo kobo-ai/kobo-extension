@@ -57,6 +57,12 @@ Use **Connect Claude** in the sidebar to share the Brain and your deals with Cla
 
 **Export call brief** downloads one deal’s saved evidence and questions. For selected Brain notes, use **Settings → Export for ChatGPT or Copilot**. Only checked pages go into the text file. Review any links and private information before attaching it in a chat. These exports are one-time copies. See [ChatGPT file formats](https://help.openai.com/en/articles/8555545-uploading-files-audio-and-videos-to-chatgpt) and [Copilot file formats](https://support.microsoft.com/en-us/microsoft-365-copilot/file-formats-supported-by-microsoft-365-copilot). The workspace backup includes deal records. The Claude Brain snapshot and Google Drive sync include only Brain pages.
 
+## Import from Google Drive
+
+In the [Mac app](macos/Brain/README.md#connect-dia) or a connected Dia window, choose **Import from Google Drive** on the welcome screen or under **Import**. Sign in with an invited Google test account, select individual documents and return to KOBO. Review the suggested branches, change any that look wrong and select **Add to Brain**. Each copy links to the original. Repeat imports skip files already in your Brain.
+
+This beta supports up to 25 files per import. It reads Google Docs, Word, text PDFs, Slides, the first sheet of a spreadsheet, CSV, text and Markdown. [Limits and setup](macos/Brain/README.md#import-from-google-drive). The standalone browser extension can group documents you download yourself. Drive import never changes the originals or syncs later edits.
+
 ## Optional Google Drive sync
 
 In a Drive-enabled build, open **Google Drive sync → Connect Google Drive** and authorize Google. KOBO creates one native Google Doc named **KOBO Brain** from your saved pages. It groups notes by folder and preserves clickable web source URLs. **Open KOBO Brain in Google Drive** opens the same document after each update. Add it from Drive to a private Claude project once to read the current copy there.
@@ -104,7 +110,7 @@ KOBO checks rendered selections, text, HTML, and Word documents for specific for
 
 [KOBO Brain for Mac](macos/Brain/README.md) runs Brain, Wiki, Deals and sharing on Apple silicon with macOS 15 or later. This beta is not notarized. The Mac app keeps the ten most recent workspace backups.
 
-1. Download **KOBO-Brain-0.4.0-arm64.dmg** and **kobo-extension.zip** from the [same release](https://github.com/kobo-ai/kobo-extension/releases/tag/v0.13.0). [Install or update the extension](#install-in-chrome) in Dia. Quit any running copy of KOBO Brain, drag the app into Applications and open it there.
+1. Download **KOBO-Brain-0.5.0-arm64.dmg** and **kobo-extension.zip** from the [same release](https://github.com/kobo-ai/kobo-extension/releases/tag/v0.14.0). [Install or update the extension](#install-in-chrome) in Dia. Quit any running copy of KOBO Brain, drag the app into Applications and open it there.
 2. On the Mac welcome screen or in **Settings**, choose **Connect browser**. In Dia, open KOBO and choose **Connect Mac**.
 3. If both codes match, choose **Allow connection** on your Mac. To bring your browser Brain to an empty Mac, choose **Copy and connect** in Dia.
 
@@ -142,7 +148,7 @@ For the KOBO pilot, run `npm run package:drive-pilot`. This creates `dist/kobo-d
 
 For a separate registration, enable the Google Drive API in your Google Cloud project, configure the OAuth consent screen for `https://www.googleapis.com/auth/drive.file`, and create a **Chrome Extension** OAuth client registered to the installation’s extension ID. In testing mode, add the Google accounts that will test the integration. The extension requests Google API host access when the user connects. Google handles sign-in and Chrome caches the access token.
 
-Use the [Chrome extension OAuth guide](https://developer.chrome.com/docs/extensions/how-to/integrate/oauth) to register the client. Set `KOBO_GOOGLE_CLIENT_ID` to that public client ID and run `npm run package`. When creating an unpacked build with a Web Store identity, also set `KOBO_EXTENSION_PUBLIC_KEY` to its public manifest key. The output is `dist/kobo-extension.zip`. A different extension ID has separate Chrome storage, so export your brain before moving between IDs. Builds without an OAuth registration keep the local features and omit Drive permissions and UI.
+Use the [Chrome extension OAuth guide](https://developer.chrome.com/docs/extensions/how-to/integrate/oauth) to register the client. Set `KOBO_GOOGLE_CLIENT_ID` to that public client ID and run `npm run package`. When creating an unpacked build with a Web Store identity, also set `KOBO_EXTENSION_PUBLIC_KEY` to its public manifest key. The output is `dist/kobo-extension.zip`. A different extension ID has separate Chrome storage, so export your brain before moving between IDs. Builds without an OAuth registration keep the local features and omit the separate Drive sync permissions and UI.
 
 ### Chrome Web Store submission
 

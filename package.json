@@ -1,6 +1,6 @@
 {
   "name": "kobo-brain-extension",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "private": true,
   "description": "KOBO Brain Chrome extension: company brain as graph and wiki, with a hidden-text scanner. Runs locally.",
   "scripts": {
@@ -23,7 +23,7 @@
     "test:deals": "node tests/deals.test.js && node tests/managed-deal.test.js",
     "test:topics": "node tests/topics.test.js",
     "test:updates": "node tests/updates.test.js",
-    "test:drive": "node tests/drive.test.js",
+    "test:drive": "node tests/drive.test.js && node tests/drive-import.test.js",
     "package:drive-pilot": "python3 scripts/package.py --drive-pilot",
     "package:store-draft": "python3 scripts/package.py --web-store draft",
     "package:store-release": "python3 scripts/package.py --web-store release",

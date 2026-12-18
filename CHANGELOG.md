@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.0 · Mac beta 0.5.0
+
+- Import selected Google Drive files on first launch or from Import in the Mac app and connected Dia extension. Review scanned text and suggested branches before saving.
+- Keep links to originals, skip previously imported files and preserve their IDs in full backups. Drive import makes a one-time copy.
+
 ## 0.13.0 · Mac beta 0.4.0
 
 - Connect Dia by confirming matching codes. Copy pages, deals and sources to an empty Mac without a ZIP. Keep your browser copy when you disconnect.

@@ -32,6 +32,17 @@ import Foundation
         }
         throw IPC.Failure.unavailable
     }
+    // Chrome limits each native reply to 1 MiB.
+    static func chunked(_ response:Data) throws -> Data {
+        guard response.count > 900_000 else { return response }
+        for start in stride(from:0,to:response.count,by:600_000) {
+            let part = response[start..<min(start+600_000,response.count)]
+            let frame = try JSONSerialization.data(withJSONObject:["chunk":part.base64EncodedString()])
+            try IPC.write(.standardOutput,frame)
+        }
+        return Data("{\"end\":true}".utf8)
+    }
+
     static func forward() throws -> Data {
         let request = try IPC.read(.standardInput)
         let op = (try JSONSerialization.jsonObject(with:request) as? [String:Any])?["op"] as? String
@@ -45,17 +56,15 @@ import Foundation
             if let socket = client {
                 try IPC.write(socket,request)
                 if op == "watch" { try observe(socket) }
-                let response = try IPC.read(socket)
-                // Each native reply must fit Chrome’s 1 MiB limit. Large snapshots
-                // use a dedicated port, keeping all chunks on the same revision.
-                if op == "snapshot" && response.count > 900_000 {
-                    for start in stride(from:0,to:response.count,by:600_000) {
-                        let part = response[start..<min(start+600_000,response.count)]
-                        let frame = try JSONSerialization.data(withJSONObject:["chunk":part.base64EncodedString()])
-                        try IPC.write(.standardOutput,frame)
-                    }
-                    return Data("{\"end\":true}".utf8)
+                if op == "pickDrive" {
+                    // The user may spend several minutes selecting files in Google.
+                    var timeout = timeval(tv_sec:315,tv_usec:0)
+                    setsockopt(socket.fileDescriptor,SOL_SOCKET,SO_RCVTIMEO,&timeout,socklen_t(MemoryLayout<timeval>.size))
+                    FileHandle.standardInput.readabilityHandler = { _ in exit(0) }
                 }
+                let response = try IPC.read(socket)
+                if op == "pickDrive" && response != Data(#"{"starting":true}"#.utf8) { return try chunked(response) }
+                if op == "snapshot" { return try chunked(response) }
                 if response != Data("{\"starting\":true}".utf8) { return response }
             }
             Thread.sleep(forTimeInterval:0.1)

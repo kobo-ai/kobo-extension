@@ -33,6 +33,9 @@ final class BrainApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     var checks = 0
     let observers = WorkspaceObservers()
     private var pairingBrowser: NSRunningApplication?
+    let drivePicker = DrivePicker()
+    var driveClient: FileHandle?
+    var driveOrigin: NSRunningApplication?
     lazy var pairing = BrowserPairing(
         directory:test ? store.workspace.deletingLastPathComponent().appendingPathComponent("NativeMessagingHosts") :
             fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Google/Chrome/NativeMessagingHosts"),
@@ -113,6 +116,7 @@ final class BrainApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
     }
     func windowWillClose(_ notification:Notification) {
         pairing.stop()
+        if driveClient == nil { drivePicker.cancel() }
         pairingBrowser = nil
         web.evaluateJavaScript("document.querySelector('dialog.kobo-pair[open]')?.close()")
     }
@@ -123,6 +127,10 @@ final class BrainApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         if let localKeys { NSEvent.removeMonitor(localKeys) }
     }
     func application(_ application:NSApplication,open urls:[URL]) {
+        if urls.count == 1, let url = urls.first, !url.isFileURL {
+            drivePicker.receive(url)
+            return
+        }
         guard urls.count == 1, let url = urls.first, url.isFileURL,
               ["kobo","zip"].contains(url.pathExtension.lowercased()) else {
             showError("Open one .kobo file or KOBO backup ZIP at a time."); return
@@ -259,7 +267,7 @@ final class BrainApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             NSWorkspace.shared.open(url)
         }
     }
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { ready = false; pairing.stop() }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { ready = false; pairing.stop(); if driveClient == nil { drivePicker.cancel() } }
     func webView(_ webView:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error) {
         if (error as NSError).code != NSURLErrorCancelled { showError(error.localizedDescription) }
     }
@@ -292,6 +300,8 @@ final class BrainApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
         }
         do {
             switch op {
+            case "drivePick": drivePicker.start { reply($0,nil) }
+            case "driveCancel": if driveClient == nil { drivePicker.cancel() }; reply(true,nil)
             case "pairStart":
                 pairingBrowser = nil
                 try pairing.start()

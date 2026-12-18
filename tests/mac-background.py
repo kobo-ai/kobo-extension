@@ -64,7 +64,7 @@ app.run()
     (folder / "main.swift").write_text(main)
     binary = app / "Contents/MacOS"
     run("xcrun","swiftc",folder/"main.swift",folder/"Store.swift",src/"Checks.swift",
-        folder/"IPC.swift",src/"Server.swift",src/"Pairing.swift","-o",binary/"KOBOBrain")
+        folder/"IPC.swift",src/"Server.swift",src/"Pairing.swift",src/"Drive.swift","-o",binary/"KOBOBrain")
     run("xcrun","swiftc",src/"Host.swift",folder/"IPC.swift","-o",binary/"KOBOHost")
     run("codesign","--force","--sign","-",binary/"KOBOHost")
     run("codesign","--force","--sign","-",app)

@@ -76,6 +76,8 @@ globalThis.chrome = {
   tabs:{create:({url}) => { if (/^share\.html(#.*)?$/.test(url)) location.assign(url); }},
 };
 globalThis.koboMac = {
+  pickDrive: () => native('drivePick'),
+  cancelDrive: () => native('driveCancel'),
   async save(blob,name) {
     try { return await native('save',{name,data:await base64(blob)}); }
     catch (e) { await native('alert',{text:'Could not save this file. ' + e.message}); }

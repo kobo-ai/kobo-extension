@@ -39,13 +39,35 @@ extension BrainApp {
                     try IPC.check(fd)
                     let data = try IPC.read(client)
                     guard let request = try JSONSerialization.jsonObject(with:data) as? [String:Any],
-                          let op = request["op"] as? String, ["catalog","save","open","watch","snapshot","edit","migrate"].contains(op) else { continue }
+                          let op = request["op"] as? String, ["catalog","save","open","watch","snapshot","edit","migrate","pickDrive"].contains(op) else { continue }
                     if op == "watch" { self.observers.add(client); continue }
                     DispatchQueue.main.async {
                         func reply(_ data:Data) {
                             DispatchQueue.global().async { try? IPC.write(client,data) }
                         }
                         guard self.ready else { reply(Data("{\"starting\":true}".utf8)); return }
+                        if op == "pickDrive" {
+                            guard self.driveClient == nil else {
+                                reply(Data(#"{"error":"Finish the open Drive import first."}"#.utf8)); return
+                            }
+                            self.driveClient = client
+                            let front = NSWorkspace.shared.frontmostApplication
+                            self.driveOrigin = ["company.thebrowser.dia","company.thebrowser.Browser","com.google.Chrome"].contains(front?.bundleIdentifier ?? "") ? front : nil
+                            client.readabilityHandler = { handle in
+                                handle.readabilityHandler = nil
+                                DispatchQueue.main.async {
+                                    if self.driveClient === handle { self.drivePicker.cancel() }
+                                }
+                            }
+                            self.drivePicker.start { result in
+                                client.readabilityHandler = nil
+                                self.driveClient = nil
+                                if result["cancelled"] == nil { self.driveOrigin?.activate(options:[]) }
+                                self.driveOrigin = nil
+                                reply((try? JSONSerialization.data(withJSONObject:result)) ?? Data("{}".utf8))
+                            }
+                            return
+                        }
                         if op == "open" { self.show() }
                         self.web.callAsyncJavaScript("return await window.macBrowser(request)",arguments:["request":request],in:nil,in:.page) { result in
                             guard case .success(let value) = result, let object = value as? [String:Any],

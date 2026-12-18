@@ -484,3 +484,13 @@ dialog.kobo-pair { max-width:440px; gap:16px }
 .kobo-pair .pair-code { font-size:32px; letter-spacing:.18em; font-variant-numeric:tabular-nums; background:var(--bg); padding:14px; text-align:center; border-radius:12px }
 .kobo-pair .pair-summary { display:grid; gap:10px; padding:16px; background:var(--bg); border-radius:12px; font-size:14px }
 .kobo-pair .pair-summary div { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:space-between }
+
+.drive-review { min-height:0; overflow:auto; border-block:1px solid var(--soft); }
+.drive-row { display:flex; flex-wrap:wrap; align-items:start; gap:10px; padding:14px 4px; }
+.drive-row + .drive-row { border-top:1px solid var(--soft); }
+.drive-row input { margin-top:3px; width:17px; height:17px; accent-color:var(--g7); }
+.drive-file { display:grid; gap:4px; flex:1 1 176px; overflow-wrap:anywhere; }
+.drive-file summary { font-size:12px; color:var(--g7); cursor:pointer; }
+.drive-file details p { margin-top:6px; white-space:pre-wrap; font-size:13px; max-height:165px; overflow:auto; }
+.drive-row select { width:175px; max-width:100%; padding:7px; background:var(--panel); border:1px solid var(--line); border-radius:8px; }
+.drive-row:has(:disabled) { opacity:.65; }

@@ -1,10 +1,10 @@
-# KOBO Brain for Mac · 0.4.0 beta
+# KOBO Brain for Mac · 0.5.0 beta
 
 Local Apple silicon build for macOS 15 or later. Open the DMG and drag **KOBO Brain** to Applications. Use just one installed copy. This build has an ad hoc signature and has not been notarized for external distribution.
 
 ## Connect Dia
 
-Install or update [KOBO Brain for Dia](../../README.md#install-in-chrome) from the [same release](https://github.com/kobo-ai/kobo-extension/releases/tag/v0.13.0). You can eject the DMG after installing the app.
+Install or update [KOBO Brain for Dia](../../README.md#install-in-chrome) from the same build. You can eject the DMG after installing the app.
 
 1. On your Mac, choose **Connect browser** on the welcome screen or in **Settings**.
 2. In KOBO in Dia, choose **Connect Mac**. Allow communication with native apps if Dia asks.
@@ -15,6 +15,14 @@ If your Mac is empty, choose **Copy and connect** in Dia to bring over your Brai
 Already connected? You can keep working. To repeat setup, choose **Connect browser** on the Mac and **Settings → Check connection** in Dia. The connection request expires after two minutes. KOBO listens only on this computer during setup. The browser sends its extension ID and a comparison code. Workspace data travels through native messaging.
 
 To move data manually, export a full backup and select **Open backup** on the Mac. Restoring replaces the destination workspace. Browser settings, scan history, sharing drafts and permissions stay in the original profile.
+
+## Import from Google Drive
+
+Choose **Import from Google Drive** on the welcome screen or under **Import**. In Dia, connect the Mac app first. Select up to 25 files in your browser and return to KOBO. Review each copy, change its suggested branch or uncheck it, then choose **Add to Brain**. Suggestions use existing dot titles and local keyword rules. Each new dot links back to its original. Reimport skips files already in your Brain.
+
+This is a one-time copy. Google Docs and Word documents import as text, Slides as plain text and Sheets as the first sheet only. Text PDFs up to 200 pages, plain text, Markdown and CSV are supported. The beta limits downloads to 5 MB each and 16 MB combined, and labels excerpts beyond 60,000 characters. Scanned images have no OCR. Only individually chosen files are read. The separate Drive export pilot is unchanged.
+
+Google sign-in is limited to invited beta accounts. Sign in with the invited address and allow the browser to reopen KOBO Brain. The app uses a public Apple client ID, a custom callback scheme and PKCE. It requests online access only and discards the token after import. There is no client secret or configuration file to install.
 
 ## Save from Dia
 

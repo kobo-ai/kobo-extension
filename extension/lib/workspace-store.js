@@ -11,9 +11,10 @@ export const workspace = {
 };
 export const usingMac = () => !!remote;
 
-function snapshot() {
+export function readFromMac(op, signal) {
   return new Promise((resolve,reject) => {
     const port = macPort();
+    signal?.addEventListener('abort', () => { port.disconnect(); resolve({cancelled:true}); }, {once:true});
     const parts = [];
     const decoder = new TextDecoder();
     port.onMessage.addListener(message => {
@@ -23,14 +24,19 @@ function snapshot() {
           return;
         }
         if (message.end) message = JSON.parse(parts.join('') + decoder.decode());
-        if (!message.revision || !message.json) throw Error(message.error || 'Update KOBO Brain on your Mac.');
-        resolve({revision:message.revision, data:JSON.parse(message.json)});
+        resolve(message);
       } catch (e) { reject(e); }
       finally { if (!message.chunk) port.disconnect(); }
     });
     port.onDisconnect.addListener(() => reject(Error(chrome.runtime.lastError?.message || 'Mac disconnected.')));
-    port.postMessage({op:'snapshot'});
+    port.postMessage({op});
   });
+}
+
+async function snapshot() {
+  const message = await readFromMac('snapshot');
+  if (!message.revision || !message.json) throw Error(message.error || 'Update KOBO Brain on your Mac.');
+  return {revision:message.revision, data:JSON.parse(message.json)};
 }
 
 function problem(text, allowDisconnect = true) {

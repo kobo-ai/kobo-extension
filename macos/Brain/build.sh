@@ -19,7 +19,7 @@ done
 cp ../../extension/icons/icon-32.png "$work/KOBO.iconset/icon_16x16@2x.png"
 iconutil -c icns "$work/KOBO.iconset" -o "$res/KOBO.icns"
 exe="$app/Contents/MacOS/KOBOBrain"
-xcrun swiftc -target arm64-apple-macosx15.0 -O main.swift Store.swift Checks.swift IPC.swift Server.swift Pairing.swift -o "$exe"
+xcrun swiftc -target arm64-apple-macosx15.0 -O main.swift Store.swift Checks.swift IPC.swift Server.swift Pairing.swift Drive.swift -o "$exe"
 xcrun swiftc -target arm64-apple-macosx15.0 -O Host.swift IPC.swift -o "$app/Contents/MacOS/KOBOHost"
 codesign --force --sign - "$app/Contents/MacOS/KOBOHost"
 codesign --force --sign - "$app"

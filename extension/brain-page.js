@@ -10,6 +10,7 @@ import { DEALS_KEY, currentStage, stageSummary, loadDeals, readDeals } from './l
 import { setupDealReview } from './lib/deal-review.js';
 import { setupOnboarding } from './lib/onboarding.js';
 import { brainSidebar, exportPages } from './lib/brain-sidebar.js';
+import { importDrive } from './lib/drive-import.js';
 import { setupDrive } from './lib/drive-ui.js';
 // KOBO Brain page: the same Markdown files as a graph (Brain), as readable pages (Wiki), and scanned imports.
 import { setupClaude } from './lib/workspace-ui.js';
@@ -558,6 +559,17 @@ function reviewRemoval(paths, group) {
 }
 
 // ---- import and scan history ------------------------------------------------------
+function chooseDrive() {
+  importDrive($('sheet'), brain, saved => {
+    brain = saved.brain;
+    draw({ highlight: saved.result.focus });
+    blink();
+    showOnGraph(saved.result.focus);
+    notify(plural(saved.result.count, 'file') + ' imported', saved.result.focus);
+  });
+}
+$('welcome-drive').onclick = chooseDrive;
+
 async function renderImport() {
   entries = await T.log();
   const host = $('trust'); const inner = el('div', { class: 'trust-in' });
@@ -566,11 +578,14 @@ async function renderImport() {
   inner.append(el('section', { class: 'import-options' },
     el('h1', { text: 'Import documents' }),
     el('div', { class: 'row' },
+      el('button', { class: 'btn primary', type: 'button', id: 'import-drive', onclick: chooseDrive }, 'Import from Google Drive'),
+      el('span', { class: 'muted', text: 'Choose files and review suggested branches.' })),
+    el('div', { class: 'row' },
       el('button', { class: 'btn', type: 'button', id: 'import-branch', onclick: () => $('branch-input').click() }, 'Import .kobo'),
       el('span', { class: 'muted', text: 'Preview shared branches before adding them.' })),
     el('p', { text: 'Drop TXT, Markdown, HTML or DOCX files here. KOBO checks them before saving.' }),
     el('div', { class: 'row' },
-      el('button', { class: 'btn primary', id: 'scan-folder', type: 'button', onclick: pickFolder }, 'Choose folder'),
+      el('button', { class: 'btn', id: 'scan-folder', type: 'button', onclick: pickFolder }, 'Choose folder'),
       el('button', { class: 'btn', type: 'button', onclick: () => $('document-input').click() }, 'Choose files')),
     el('p', { class: 'muted', text: 'Folder blocked? Try a subfolder or download cloud files first.' }),
     el('p', { class: 'muted', text: 'For a backup ZIP, use Settings → Restore backup.' })),
