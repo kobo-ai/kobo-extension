@@ -1,4 +1,4 @@
-KOBO Brain 0.11.0 — test build (not from the Chrome Web Store)
+KOBO Brain 0.12.0 — test build (not from the Chrome Web Store)
 
 This beta is available for personal and internal business evaluation under the included LICENSE.
 
@@ -24,9 +24,12 @@ Use
 - Choose Import to scan files or a folder. Drop text, Markdown, HTML or DOCX files into Brain to review them before adding.
 - Settings → "Export backup" saves Brain pages, deals and sources in kobo-backup.zip. Choose Settings → "Restore backup" to restore them together. Older notes-only ZIPs import without changing your deals.
 
+Mac beta (optional)
+Export a backup before connecting. Open it on the Mac welcome screen. Follow the one-time registration steps at https://github.com/kobo-ai/kobo-extension/blob/v0.12.0/macos/Brain/README.md#connect-dia and choose Settings → Connect Mac. Your browser copy stays separate until you disconnect.
+
 Data
 Your brain stays local by default. In Drive-enabled builds, choose Google Drive sync to send a reading copy to your Google account.
-Removing the extension deletes the brain. Export first.
+Removing the extension deletes the browser copy. Export first.
 Do not save passwords, keys, bank details or ID numbers.
 
 The scan

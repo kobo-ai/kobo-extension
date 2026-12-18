@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.12.0 · Mac beta 0.3.1
+
+- Wake KOBO in the menu bar when Dia needs the Mac workspace. Captures leave the browser in front.
+- Use one Mac workspace in Dia and the desktop app. Saved edits refresh in both windows. Disconnect to return to your original browser copy.
+- Connect Dia to KOBO Brain for Mac and save a quote or page under an existing dot or deal. The app confirms each write. Retry a failed capture without creating a duplicate.
+
 ## 0.11.0
 
 - Choose **Brain → Share** to turn selected branches into a local draft. Edit the highlights, check sources, preview mobile and desktop layouts, and download a social card.
@@ -17,7 +23,7 @@
 - Use Settings for backups, restore, shortcuts and selected-page exports. Reload unpacked builds from the browser’s Extensions page.
 - Import documents by file, folder or drag and drop. Find scan history under Import.
 - Review suggested deal fields with their original quotes and get a different opening question at each stage.
-- Refresh the extension icon and store screenshots.
+- Refresh the extension icon and store screenshots. Add an optional Mac text capture prototype.
 
 ## 0.9.0
 

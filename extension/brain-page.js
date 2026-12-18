@@ -1,3 +1,5 @@
+import { connectWorkspace, workspace, usingMac } from './lib/workspace-store.js';
+import { setupMacCapture, macRequest } from './lib/mac-capture.js';
 import { reviewBranch } from './lib/branch-import.js';
 import { pickDots } from './lib/dot-picker.js';
 import { connectDots, dotMap, moveDot, neighbors } from './lib/dot-links.js';
@@ -21,6 +23,7 @@ import { playScan, settle, findingList } from './lib/scanview.js';
 
 // Where "Feedback" sends the user's own e-mail. The extension itself sends nothing.
 const FEEDBACK_TO = 'team@kobonow.com';
+await connectWorkspace();
 const VERSION = chrome.runtime.getManifest().version;
 const $ = (id) => document.getElementById(id);
 const pref = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* optional */ } } };
@@ -53,9 +56,9 @@ const graph = new Graph($('graph'), { labels: true, onMove: movePoint, onOpen(pa
   paintTopicSelection();
 } });
 const toolbar = document.querySelector('.stage-top');
-new ResizeObserver(() => {
+new ResizeObserver(() => requestAnimationFrame(() => {
   $('stage').style.setProperty('--toolbar-height', toolbar.offsetHeight + 'px');
-}).observe(toolbar);
+})).observe(toolbar);
 const brand = wordmark(); $('brand').append(brand);
 const fail = (message) => { $('error').textContent = message || ''; $('error').hidden = !message; };
 const paths = () => Object.keys(brain.files);
@@ -293,9 +296,21 @@ async function saveEdit(text, path = open, expected = brain.files[path]) {
       B.setText(next, path, text, 'edit', how === 'keep');
     });
     brain = saved.brain;
-  } catch (err) { fail(err.message); return; }
+  } catch (err) {
+    if (usingMac() && !editing) recoverDraft(text,err.message);
+    else fail(err.message);
+    return;
+  }
   await T.record({ source: 'edit', title: path, found: inspection.findings.length, decision: outcome('Saved', inspection, how), findings: inspection.findings });
   editing = false; draw({ highlight: path }); blink();
+}
+
+function recoverDraft(text, message) {
+  const box = el('textarea', {class:'raw',readOnly:'', 'aria-label':'Unsaved text'});
+  box.value = text;
+  sheet($('sheet'), {modal:true,title:'Text not saved',intro:message + ' Copy your text before closing.',body:[box],
+    actions:[{label:'Close',run:close=>close()}]});
+  box.select();
 }
 
 function newNote(preset = {}) {
@@ -341,7 +356,10 @@ function newNote(preset = {}) {
       await T.record({ source: 'note', title: B.display(path), found: inspection.findings.length, decision: outcome('Saved', inspection, how), findings: inspection.findings });
       draw({ highlight: path }); blink();
       if (view === 'brain') showOnGraph(path); else openWiki(path);
-    } catch (err) { fail(err.message === 'brain_full' ? 'This brain has reached 200 files. Export it and start a new one.' : 'That could not be saved. Nothing was changed.'); }
+    } catch (err) {
+      if (usingMac()) recoverDraft([values.title,values.text].filter(Boolean).join('\n\n'),err.message);
+      else fail(err.message === 'brain_full' ? 'This brain has reached 200 files. Export it and start a new one.' : 'That could not be saved. Nothing was changed.');
+    }
   } }, { label: 'Cancel', run: (shut) => shut() }] });
   title.focus();
   return close;
@@ -670,7 +688,7 @@ $('topic-bar').onsubmit = async event => {
     if (selectedDots) paintTopicSelection();
   }
 };
-function showOnGraph(path) {
+export function showOnGraph(path) {
   if (path && !brain.files[path] && !dealGraph.pages.has(path)) return;
   $('search').value = '';
   open = path; editing = false;
@@ -698,8 +716,14 @@ async function exportWorkspace() {
   try { await downloadBackup(); } catch { fail('Could not export the backup. Try again.'); }
 }
 $('export').addEventListener('click', exportWorkspace);
-setupDrive($('drive'), $('drive-status'), $('sheet'));
-setupClaude($('claude'), $('sheet'), () => brain);
+if (usingMac()) {
+  $('open-mac').onclick = () => macRequest({op:'open',path:open,deals:view === 'deals'}).catch(e=>fail(e.message));
+  $('claude').textContent = 'Claude on Mac';
+  $('claude').onclick = () => macRequest({op:'open',claude:true}).catch(e => fail(e.message));
+} else {
+  setupDrive($('drive'), $('drive-status'), $('sheet'));
+  setupClaude($('claude'), $('sheet'), () => brain);
+}
 $('welcome-restore').addEventListener('click', () => $('import-file').click());
 $('import').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) importFile(file).catch(err => {
@@ -763,6 +787,7 @@ $('capture-shortcut').addEventListener('click', async () => {
       { label: 'Done', run: close => close() }] });
 });
 $('edition').textContent = (chrome.runtime.getManifest().oauth2 ? 'Drive' : 'Local') + ' · ' + VERSION;
+setupMacCapture();
 $('settings').onclick = () => $('preferences').showModal();
 $('close-settings').onclick = () => $('preferences').close();
 $('preferences').onclose = () => {
@@ -830,10 +855,10 @@ $('reset').addEventListener('click', async () => {
   const button = $('reset');
   if (button.dataset.armed !== '1') { button.dataset.armed = '1'; button.textContent = 'Click again to delete this brain (export first)'; setTimeout(() => { button.dataset.armed = ''; button.textContent = 'Start over'; }, 5000); return; }
   $('preferences').close();
-  await B.reset(); await T.clearLog(); await chrome.storage.local.remove('kobo.pending'); brain = { files: {}, company: '' }; button.dataset.armed = ''; button.textContent = 'Start over'; open = null; editing = false; draw(); setView('brain');
+  await B.reset(); await T.clearLog(); if (!usingMac()) await chrome.storage.local.remove('kobo.pending'); brain = { files: {}, company: '' }; button.dataset.armed = ''; button.textContent = 'Start over'; open = null; editing = false; draw(); setView('brain');
 });
 
-chrome.storage.onChanged.addListener(async (changes, area) => {
+workspace.listen(async (changes, area) => {
   if (area !== 'local') return;
   if (changes['kobo.trustlog'] && view === 'import') renderImport();
   if (changes[DEALS_KEY]) {
@@ -890,8 +915,11 @@ function restoreRoute() {
   setView(['wiki', 'deals', 'import'].includes(target) ? target : 'brain', 'replace');
   if (view === 'brain') requestAnimationFrame(() => graph.reveal());
   if (next === 'brain' && link && open === link) startTopicSelection(link);
-  if (next === 'brain' && params.has('settings') && $('welcome').hidden) $('preferences').showModal();
+  if (next === 'brain' && params.has('settings')) $('preferences').showModal();
 }
 draw();
 restoreRoute();
 window.addEventListener('hashchange', restoreRoute);
+
+// The Mac shell routes Finder documents and Services through the same review flow.
+export { importDocuments, importFile, newNote, exportWorkspace, setView };

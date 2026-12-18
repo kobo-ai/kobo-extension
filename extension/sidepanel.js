@@ -1,5 +1,6 @@
 import { chooseCaptureDots, dotChoices, suggestParent } from './lib/capture-dots.js';
-import { connectDots } from './lib/dot-links.js';
+import { addWebNote } from './lib/web-note.js';
+import { macEnabled, macRequest, MAC_KEY } from './lib/mac-capture.js';
 import { authorizeCaptureFrame } from './lib/inline-capture.js';
 // KOBO Brain side panel: scan the marked passage, let the user decide and edit, then save.
 import { dealIndex, dealPath, sourcePath, drawBrainGraph, graphSummary } from './lib/deal-wiki.js';
@@ -40,7 +41,14 @@ let shown = null;        // last saved path
 let links = [];          // chosen link targets (paths)
 let lastChecks = null;
 let keep = false;         // the user chose to keep flagged wording
+let mac = false;
+let generation = 0;
+async function openMac(path, deals = false) {
+  try { await macRequest({ op:'open', path, deals }); }
+  catch (error) { fail(error.message); }
+}
 function openBrain(path) {
+  if (mac) return openMac(path);
   const route = path && path !== 'README.md' ? 'brain?at=' + encodeURIComponent(path) : 'brain';
   chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + route) });
 }
@@ -83,6 +91,7 @@ $('c-add').onclick = () => chooseCaptureDots($('capture-picker'), choices, paren
 });
 $('open-deals').onclick = () => {
   const deal = captureDeal();
+  if (mac) return openMac(deal && dealPath(deal), !deal);
   chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + (deal ? encodeURI(dealPath(deal)) : 'deals')) });
 };
 
@@ -90,18 +99,22 @@ const host = () => { try { return new URL(pending.url).hostname; } catch { retur
 const fail = (m) => { $('error').textContent = m || ''; $('error').hidden = !m; };
 
 function show() {
-  $('stats').textContent = graphSummary(brain, dealGraph);
+  $('stats').textContent = mac ? 'Mac Brain' : graphSummary(brain, dealGraph);
+  $('mac-settings').hidden = !mac || !document.body.classList.contains('shortcut-review');
+  $('storage-label').textContent = mac ? 'Web captures go to KOBO Brain on your Mac.' : 'Checked and saved in this browser.';
+  $('capture').querySelector('[type=submit]').textContent = mac ? 'Save to Mac' : 'Save';
+  $('saved').querySelector('.eyebrow').textContent = mac ? 'Saved on Mac' : 'Saved';
   $('open').textContent = step === 'saved' && shown ? (dealGraph.pages.has(shown) ? 'Open source' : 'Open note') : 'Open brain';
   $('open-deals').textContent = captureDeal() ? 'Open deal' : 'Deals';
   $('scan').hidden = step !== 'scan' && step !== 'found';
   $('found').hidden = step !== 'found';
   $('capture').hidden = step !== 'edit';
-  $('graph').hidden = ['edit', 'scan', 'found'].includes(step);
+  $('graph').hidden = mac || ['edit', 'scan', 'found'].includes(step);
   $('open').classList.toggle('primary', step === 'idle' || step === 'saved');
   $('saved').hidden = step !== 'saved';
-  $('link-more').hidden = !savedTopic || !brain.files[savedTopic];
+  $('link-more').hidden = mac || !savedTopic || !brain.files[savedTopic];
   $('empty').hidden = step !== 'idle';
-  $('settings').disabled = Object.keys(brain.files).length === 0 && !dealGraph.deals;
+  $('settings').disabled = !mac && Object.keys(brain.files).length === 0 && !dealGraph.deals;
   document.querySelector('.panel').classList.toggle('busy', step !== 'idle');
   $('scan').classList.toggle('is-brief', step === 'found');
 }
@@ -201,8 +214,12 @@ $('capture').addEventListener('submit', async (e) => {
   const submit = $('capture').querySelector('[type=submit]');
   if (submit.disabled) return;
   submit.disabled = true;
+  $('discard').disabled = true;
+  const draft = pending;
+  const destinationMac = mac;
   try {
-    if (dealId) {
+    if (destinationMac !== await macEnabled() || pending !== draft || destinationMac !== mac) throw Error('Capture destination changed. Reopen this panel.');
+    if (dealId && !mac) {
       const deal = dealList.find(d => d.id === dealId);
       const captureId = 'web-' + pending.at;
       await saveDealNote(dealId, { captureId, pageTitle: pending.pageTitle, title: $('c-title').value.trim() || pending.pageTitle || 'Web passage', text: body(), url: B.sourceURL(pending.url) }, keep);
@@ -219,19 +236,30 @@ $('capture').addEventListener('submit', async (e) => {
     // Legacy maps infer parents from top-level and topic references. A peer
     // chosen in Also link to must never become the parent by inference.
     const forceRoot = !parent && (manualParent || (!topicName && peers.some(p => !p.includes('/') || B.isTopic(p))));
+    if (mac) {
+      const current = pending;
+      const key = pendingKey, store = pendingStore;
+      const result = await macRequest({op:'save', id:current.captureId || String(current.at),
+        details, parent, peers, topicName, forceRoot, dealId});
+      if (!result.path) throw Error('Check KOBO Brain on your Mac and retry.');
+      if (current !== pending) return;
+      const latest = (await store.get(key))[key];
+      if (latest?.at !== current.at) return;
+      shown = result.path;
+      const target = choices.get(parent);
+      if (dealId) {
+        const deal = dealList.find(d => d.id === dealId);
+        dealGraph.pages.set(shown, {deal});
+      }
+      pending = null; savedTopic = null; step = 'saved';
+      $('doc').replaceChildren(el('p', {text:target ? 'Saved under ' + target.label + '.' : details.title}));
+      $('receipt').replaceChildren(receipt(lastChecks));
+      fail(''); settle(); show(); window.scrollTo(0,0);
+      await store.remove(key);
+      return;
+    }
     const saved = await B.changeBrain(async next => {
-      const index = dealIndex(await loadDeals());
-      const targets = parent ? [parent, ...peers] : peers;
-      if (targets.some(p => !Object.hasOwn(next.files, p) && !index.pages.has(p))) throw new Error('missing_dot');
-      // Keep references to deal records out of the Markdown and Drive copies.
-      const pages = targets.filter(p => Object.hasOwn(next.files, p));
-      const external = peers.filter(p => index.pages.has(p));
-      const path = B.capture(next, { ...details, links: pages, separate: Boolean(parent || forceRoot) });
-      const topic = topicName ? B.linkTopic(next, topicName, [path]) : null;
-      if (parent) connectDots(next, index, parent, [path], true);
-      else if (forceRoot) (next.branches ||= []).push([path, 'README.md']);
-      if (external.length) connectDots(next, index, path, external);
-      return { path, topic };
+      return addWebNote(next, await loadDeals(), { details, parent, peers, topicName, forceRoot });
     });
     brain = saved.brain;
     const { path, topic } = saved.result;
@@ -246,28 +274,33 @@ $('capture').addEventListener('submit', async (e) => {
     brand.classList.remove('blink-now'); void brand.offsetWidth; brand.classList.add('blink-now');
   } catch (err) {
     if (err.message === 'missing_dot') fail('A dot was removed. Check your parent and links, then save again.');
-    else if (dealId || err.message === 'Choose a plain-text topic name.') fail(err.message);
+    else if ((mac && err.message !== 'brain_full') || dealId || err.message === 'Choose a plain-text topic name.') fail(err.message);
     else fail(err.message === 'brain_full' ? 'This brain has reached 200 files. Export it and start a new one.' : 'That could not be saved. Nothing was changed.');
-  } finally { submit.disabled = false; }
+  } finally { submit.disabled = false; $('discard').disabled = false; }
 });
 
 $('open').addEventListener('click', () => {
+  if (mac) return openMac(step === 'saved' ? shown : null);
   if (step === 'saved' && shown && dealGraph.pages.has(shown)) {
     chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#' + encodeURI(shown)) });
   } else openBrain(step === 'saved' ? shown : null);
 });
-$('settings').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('brain.html#brain?settings=1') }));
+for (const id of ['settings', 'mac-settings']) {
+  $(id).onclick = () => chrome.tabs.create({url:chrome.runtime.getURL('brain.html#brain?settings=1')});
+}
 
 async function refresh() {
-  brain = await B.load();
-  dealList = await loadDeals();
-  dealGraph = dealIndex(dealList);
-  destinations();
-  drawBrainGraph(graph, brain, dealGraph, shown);
+  const run = ++generation;
+  const connected = await macEnabled();
+  if (run !== generation) return;
+  mac = connected;
+  $('retry-mac').hidden = true;
   const scoped = sessionKey && (await chrome.storage.session.get(sessionKey))[sessionKey];
+  if (run !== generation) return;
   pendingStore = scoped || shortcut || embedded ? chrome.storage.session : chrome.storage.local;
   pendingKey = scoped || shortcut || embedded ? sessionKey : 'kobo.pending';
   const next = scoped || (!shortcut && !embedded && (await chrome.storage.local.get(pendingKey))[pendingKey]);
+  if (run !== generation) return;
   document.body.classList.toggle('shortcut-review', Boolean(scoped || shortcut || embedded));
   $('shortcut-access').hidden = !next?.needsAccess;
   if (next?.needsAccess) {
@@ -276,11 +309,38 @@ async function refresh() {
     return;
   }
   if (next?.error) { show(); $('empty').hidden = true; fail(next.error); return; }
+  if (mac && next && next.at !== handled) {
+    try {
+      const result = await macRequest({op:'catalog'});
+      if (run !== generation) return;
+      brain = result.brain;
+      dealList = result.deals;
+    } catch (error) {
+      if (run !== generation) return;
+      step = 'idle'; show(); $('empty').hidden = true;
+      $('retry-mac').hidden = false; fail(error.message); return;
+    }
+  } else if (!mac) {
+    const [local, deals] = await Promise.all([B.load(),loadDeals()]);
+    if (run !== generation) return;
+    brain = local; dealList = deals;
+  }
+  if (!mac || next) {
+    dealGraph = dealIndex(dealList);
+    destinations();
+    if (!mac) drawBrainGraph(graph, brain, dealGraph, shown);
+  }
   if (next && next.at !== handled) { pending = next; await begin(); }
   else if (!next && pending && step !== 'saved') { pending = null; step = shown ? 'saved' : 'idle'; }
   show();
 }
+$('retry-mac').onclick = refresh;
 chrome.storage.onChanged.addListener((changes, area) => {
+  if (area === 'local' && changes[MAC_KEY]) {
+    handled = 0; shown = pending = null; step = 'idle'; fail('');
+    refresh(); return;
+  }
+  if (mac && area === 'local' && !changes['kobo.pending']) return;
   if (area === 'local' && changes['kobo.brain'] && step === 'edit') {
     brain = changes['kobo.brain'].newValue || { files: {}, company: '' };
     updateTopics();

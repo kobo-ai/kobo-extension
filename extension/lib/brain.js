@@ -1,4 +1,5 @@
-// KOBO Brain data: linked Markdown files kept in chrome.storage.local.
+import { workspace } from './workspace-store.js';
+// KOBO Brain data: linked Markdown files kept in workspace.
 // Same shape as the KOBO Claude skill, so a brain moves between them as a zip.
 export const BRAIN_KEY = 'kobo.brain';
 const SEGMENT = '[A-Za-z0-9][A-Za-z0-9._-]{0,79}';
@@ -20,17 +21,17 @@ import { scanText } from './scan.js';
 
 // ---- storage ---------------------------------------------------------
 export async function load() {
-  const got = await chrome.storage.local.get(BRAIN_KEY);
+  const got = await workspace.get(BRAIN_KEY);
   const brain = got[BRAIN_KEY];
   return brain && brain.files ? brain : { files: {}, company: '' };
 }
 async function write(brain) {
   rebuildReadme(brain);
-  await chrome.storage.local.set({ [BRAIN_KEY]: brain });
+  await workspace.set({ [BRAIN_KEY]: brain });
   return brain;
 }
 export function save(brain) { return navigator.locks.request(BRAIN_KEY, () => write(brain)); }
-export function reset() { return navigator.locks.request(BRAIN_KEY, () => chrome.storage.local.remove(BRAIN_KEY)); }
+export function reset() { return navigator.locks.request(BRAIN_KEY, () => workspace.remove(BRAIN_KEY)); }
 
 // Captures and graph edits can arrive from different extension tabs.
 export function changeBrain(edit) {

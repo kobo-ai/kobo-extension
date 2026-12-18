@@ -1,3 +1,5 @@
+import { connectWorkspace } from './lib/workspace-store.js';
+await connectWorkspace();
 import { reviewBranch } from './lib/branch-import.js';
 import { branchDownload } from './lib/branch-file.js';
 import { branchPicker } from './lib/branch-picker.js';

@@ -1,3 +1,4 @@
+import { workspace } from './workspace-store.js';
 // Trust filter: what the user sees of the scan. The gate itself is put() in brain.js; this module
 // prepares the check list for display, keeps the local trust log and scans stored files again on request.
 import { scanText } from './scan.js';
@@ -44,7 +45,7 @@ export function summarize(inspections, { styling = false } = {}) {
   });
 }
 
-export async function log() { const got = await chrome.storage.local.get(LOG); return Array.isArray(got[LOG]) ? got[LOG] : []; }
+export async function log() { const got = await workspace.get(LOG); return Array.isArray(got[LOG]) ? got[LOG] : []; }
 
 /** Add one entry: { source, title, origin, found, decision, findings }. Kept on this computer, newest first, 300 at most. */
 export async function record(entry) {
@@ -52,10 +53,10 @@ export async function record(entry) {
   list.unshift({ at: Date.now(), source: String(entry.source || ''), title: String(entry.title || '').slice(0, 160), origin: String(entry.origin || '').slice(0, 160),
     found: Number(entry.found) || 0, decision: String(entry.decision || '').slice(0, 120), sample: !!entry.sample,
     findings: (entry.findings || []).slice(0, 12).map((f) => ({ label: String(f.label).slice(0, 80), text: String(f.text).slice(0, 300) })) });
-  await chrome.storage.local.set({ [LOG]: list.slice(0, 300) });
+  await workspace.set({ [LOG]: list.slice(0, 300) });
 }
-export async function setLog(entries) { await chrome.storage.local.set({ [LOG]: entries.slice(0, 300) }); }
-export async function clearLog() { await chrome.storage.local.remove(LOG); }
+export async function setLog(entries) { await workspace.set({ [LOG]: entries.slice(0, 300) }); }
+export async function clearLog() { await workspace.remove(LOG); }
 
 /** Scan stored files again. Returns [{ path, inspection }] for files where something is found. */
 export function rescan(brain) {

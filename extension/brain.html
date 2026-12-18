@@ -24,6 +24,7 @@
         <button class="btn" id="claude" type="button">Connect Claude</button>
         <button class="btn" id="drive" type="button" hidden>Google Drive sync</button>
         <p class="muted" id="drive-status" role="status" hidden></p>
+        <div id="mac-label" class="muted" hidden>Connected to Mac · <button class="quiet" type="button" id="open-mac">Open app</button></div>
         <button class="ghost" id="settings" type="button">Settings</button>
       </div>
     </div>
@@ -36,6 +37,10 @@
       <section><h3>Workspace backup</h3>
         <p class="muted">Brain, deals and sources in one ZIP.</p>
         <div class="row"><button class="btn" id="export" type="button">Export backup</button><button class="btn" id="import" type="button">Restore backup</button></div>
+      </section>
+      <section id="mac-section" hidden><h3>Mac workspace</h3>
+        <p class="muted" id="mac-status" role="status"></p>
+        <button class="btn" id="mac-toggle" type="button" disabled>Connect Mac</button>
       </section>
       <section><h3>Brain</h3>
         <button class="settings-item" id="capture-shortcut" type="button">Capture shortcut</button>

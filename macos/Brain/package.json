@@ -1,0 +1,7 @@
+{
+  "name": "kobo-brain-mac",
+  "private": true,
+  "type": "module",
+  "devDependencies": { "esbuild": "0.25.12" },
+  "scripts": { "package": "sh build.sh" }
+}

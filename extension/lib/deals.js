@@ -1,3 +1,4 @@
+import { workspace } from './workspace-store.js';
 // Deal records live outside the company brain and its Drive/Claude exports.
 import { BRAIN_KEY, pruneDots, sourceURL, today } from './brain.js';
 import { scanText } from './scan.js';
@@ -76,7 +77,7 @@ export function readDeals(records) {
 }
 
 export async function loadDeals() {
-  return readDeals((await chrome.storage.local.get(DEALS_KEY))[DEALS_KEY]);
+  return readDeals((await workspace.get(DEALS_KEY))[DEALS_KEY]);
 }
 
 function change(edit) {
@@ -84,7 +85,7 @@ function change(edit) {
   return navigator.locks.request(DEALS_KEY, async () => {
     const deals = await loadDeals();
     edit(deals);
-    await chrome.storage.local.set({ [DEALS_KEY]: deals });
+    await workspace.set({ [DEALS_KEY]: deals });
   });
 }
 
@@ -114,6 +115,10 @@ function find(deals, id) {
 }
 
 export function saveDealNote(id, input, keepWording = false) {
+  return change(deals => putDealNote(deals, id, input, keepWording));
+}
+
+export function putDealNote(deals, id, input, keepWording = false) {
   const title = clean(input.title, keepWording);
   const text = clean(input.text, keepWording);
   const address = (input.url || '').trim();
@@ -130,24 +135,22 @@ export function saveDealNote(id, input, keepWording = false) {
     question: clean(input.question, keepWording),
   };
 
-  return change(deals => {
-    const deal = find(deals, id);
-    const notes = deal.notes;
-    const index = notes.findIndex(n => n.id === note.id);
+  const deal = find(deals, id);
+  const notes = deal.notes;
+  const index = notes.findIndex(n => n.id === note.id);
 
-    if (index >= 0 && input.captureId) return; // A retried web capture already exists.
+  if (index >= 0 && input.captureId) return; // A retried web capture already exists.
 
-    if (index >= 0) notes[index] = { ...note, number: notes[index].number };
-    else if (input.id) throw new Error('This note has been removed. Reopen the deal.');
-    else notes.push({ ...note, number: deal.nextSourceNumber++ });
-  });
+  if (index >= 0) notes[index] = { ...note, number: notes[index].number };
+  else if (input.id) throw new Error('This note has been removed. Reopen the deal.');
+  else notes.push({ ...note, number: deal.nextSourceNumber++ });
 }
 
 // Take the same locks in the same order as backup restore. Removing a deal
 // or source also detaches its map links, without deleting its children.
 function removeFromMap(id, noteId, edit) {
   return navigator.locks.request(BRAIN_KEY, () => navigator.locks.request(DEALS_KEY, async () => {
-    const state = await chrome.storage.local.get([BRAIN_KEY, DEALS_KEY]);
+    const state = await workspace.get([BRAIN_KEY, DEALS_KEY]);
     const deals = readDeals(state[DEALS_KEY]);
     edit(deals);
     const brain = state[BRAIN_KEY];
@@ -158,7 +161,7 @@ function removeFromMap(id, noteId, edit) {
         .filter(path => noteId ? path === prefix + 'sources/' + noteId + '.md' : path.startsWith(prefix)));
       if (removed.size) { pruneDots(brain, removed); updates[BRAIN_KEY] = brain; }
     }
-    await chrome.storage.local.set(updates);
+    await workspace.set(updates);
   }));
 }
 

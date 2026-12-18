@@ -41,7 +41,7 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
   const base = {
     url: /^https?:\/\//i.test(info.frameUrl || '') ? info.frameUrl : (info.pageUrl || ''),
     pageTitle: tab && typeof tab.title === 'string' ? tab.title.slice(0, 200) : '',
-    at: Date.now(),
+    at: Date.now(), captureId: crypto.randomUUID(),
   };
   scanPage(tab, info.frameId).then((page) => {
     const checked = !!(page && page.ok && typeof page.text === 'string');
@@ -111,7 +111,7 @@ async function shortcutDraft(tab) {
   }
   let draft;
   if (page?.ok) draft = {
-    at: Date.now(), kind: page.kind, url: page.url, pageTitle: (tab.title || '').slice(0, 200),
+    at: Date.now(), captureId: crypto.randomUUID(), kind: page.kind, url: page.url, pageTitle: (tab.title || '').slice(0, 200),
     text: page.text, hidden: page.hidden, pageScan: !page.plain, truncated: page.truncated,
   };
   else if (needsAccess) draft = { needsAccess: true, url: tab.url || '' };

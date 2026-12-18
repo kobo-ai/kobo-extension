@@ -1,3 +1,4 @@
+import { workspace } from './workspace-store.js';
 import { BRAIN_KEY, PATH, exportZip, importMarkdown, sourceURL, zipEntries } from './brain.js';
 import { DEALS_KEY, currentStage, readDeals, stages } from './deals.js';
 import { scanText } from './scan.js';
@@ -9,11 +10,14 @@ const manifestPath = 'KOBO Backup/workspace.json';
 const format = 'kobo-backup-v1';
 
 export function snapshot() {
-  return chrome.storage.local.get([BRAIN_KEY, DEALS_KEY]);
+  return workspace.get([BRAIN_KEY, DEALS_KEY]);
 }
 
 export async function downloadBackup() {
-  const state = await snapshot();
+  return download(backupBlob(await snapshot()), 'kobo-backup.zip');
+}
+
+export function backupBlob(state) {
   const brain = state[BRAIN_KEY] || { files: {}, company: '' };
   const pages = Object.fromEntries(Object.entries(brain.files).map(([path, { updated, scan, folderScan, sharedKey }]) =>
     [path, { updated, folderScan, sharedKey, removed: scan?.removed || 0, kept: scan?.kept || 0 }]));
@@ -23,7 +27,7 @@ export async function downloadBackup() {
   if (branches.length) manifest.branches = branches;
   const encoder = new TextEncoder();
   const entry = { name: encoder.encode(manifestPath), data: encoder.encode(JSON.stringify(manifest)) };
-  download(exportZip(brain, 'KOBO Brain', [entry]), 'kobo-backup.zip');
+  return exportZip(brain, 'KOBO Brain', [entry]);
 }
 
 function requireValid(value) {
@@ -133,7 +137,7 @@ export function restoreBackup(result, expected) {
     for (const key of Object.keys(values)) {
       if (JSON.stringify(current[key]) !== JSON.stringify(expected[key])) throw new Error('workspace_changed');
     }
-    await chrome.storage.local.set(values);
+    await workspace.set(values);
   };
   return navigator.locks.request(BRAIN_KEY, () => result.deals ? navigator.locks.request(DEALS_KEY, write) : write());
 }

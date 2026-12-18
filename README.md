@@ -1,6 +1,6 @@
 # KOBO Brain
 
-KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Open the graph to explore relationships or use the wiki to search, edit, and follow a quote back to its source. The optional Claude Desktop connector reads your Brain pages and deals from one live local workspace.
+KOBO Brain turns a passage you select in Chrome into a linked Markdown note. Open the graph to explore relationships or use the wiki to search, edit, and follow a quote back to its source. [Connect the Mac beta](#mac-beta) to work in the same Brain from Dia and the desktop app. The optional Claude Desktop connector reads your Brain pages and deals from one live local workspace.
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/kobo-walkthrough.png">
@@ -99,6 +99,14 @@ To delete one Brain page, open its dot and choose **Delete**. To remove pages fr
 ## Scanner coverage
 
 KOBO checks rendered selections, text, HTML, and Word documents for specific forms of hidden text, invisible characters, and wording addressed to an AI. If Chrome prevents page inspection, the capture form identifies the text-only fallback. On a folder scan, PDF and Excel files are listed without content inspection. The bundled held-out wording set flags 12 of 20 instruction-like examples and 1 of 20 ordinary sentences. Review the findings in context.
+
+## Mac beta
+
+[KOBO Brain for Mac](macos/Brain/README.md) runs Brain, Wiki, Deals and sharing in Swift and WKWebView on Apple silicon. Download the **KOBO-Brain-0.3.1-arm64.dmg** from [Releases](https://github.com/kobo-ai/kobo-extension/releases). This beta requires macOS 15 or later and is not notarized. To start from an existing browser Brain, choose **Settings → Export backup** and open the ZIP on the Mac welcome screen. Then [connect Dia](macos/Brain/README.md#connect-dia). Both windows now use the same Mac workspace. Saves appear in both, including quotes, pages and deal sources. The Mac keeps the ten most recent workspace backups. Disconnecting returns to your original browser copy. There is no automatic merge.
+
+## Mac capture prototype
+
+Build with `npm run package:mac` on macOS with the Swift toolchain. Unzip `dist/kobo-capture-mac.zip` in a local folder. Open **KOBO Capture**, paste a selection, and choose **Save for KOBO**. Drag the saved text file into Brain and approve the import. The app also declares a **Capture in KOBO** service for apps that share selected text. The prototype is signed locally for testing. It has no automatic clipboard monitoring or background sync. [Details](macos/README.md)
 
 ## Development
 

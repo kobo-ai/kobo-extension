@@ -67,6 +67,7 @@ export function renderFile(path, text, { exists, onOpen }) {
 }
 
 export function download(blob, name) {
+  if (globalThis.koboMac) return koboMac.save(blob, name);
   const url = URL.createObjectURL(blob);
   const a = el('a', { href: url, download: name });
   document.body.append(a); a.click(); a.remove();

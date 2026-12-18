@@ -22,6 +22,7 @@
     </details>
     <p id="access-status" role="status"></p>
   </section>
+  <button type="button" id="retry-mac" class="btn" hidden>Retry Mac connection</button>
   <div id="scan" hidden></div>
   <div class="card warn" id="found" hidden>
     <p class="eyebrow" id="found-head">Hidden text found</p>
@@ -52,7 +53,8 @@
   </div>
   <p class="error" id="error" role="alert" hidden></p>
   <div class="row"><button class="btn primary" id="open" type="button">Open brain</button><button class="btn" id="open-deals" type="button">Deals</button><button class="btn" id="settings" type="button">Settings</button></div>
-  <p class="muted">Checked and saved in this browser.</p>
+  <button type="button" class="quiet" id="mac-settings" hidden>Mac connection settings</button>
+  <p class="muted" id="storage-label">Checked and saved in this browser.</p>
 </div>
 <div id="capture-picker" hidden></div>
 <script type="module" src="sidepanel.js"></script>
