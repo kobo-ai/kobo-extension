@@ -1,26 +1,24 @@
-# KOBO Brain for Mac · 0.3.1 beta
+# KOBO Brain for Mac · 0.4.0 beta
 
 Local Apple silicon build for macOS 15 or later. Open the DMG and drag **KOBO Brain** to Applications. Use just one installed copy. This build has an ad hoc signature and has not been notarized for external distribution.
 
-## Bring your workspace
-
-1. In your preferred extension profile choose **Settings → Export backup**.
-2. On the Mac welcome screen choose **Open a KOBO backup…** and select the ZIP. Leave it zipped.
-3. Check the Brain counts and open **Deals**. If the Mac already has data, KOBO offers a backup before replacing it.
-
-Restoring a ZIP is a one-time transfer. Save a separate backup of the destination first. Restoring replaces the destination workspace. Browser settings, scan history, sharing drafts and permissions stay in the original profile.
-
 ## Connect Dia
 
-Install the app in Applications, launch it once and restore your backup before connecting. In Dia, open `chrome://extensions`, enable Developer mode and copy the 32-letter ID on the KOBO Brain card. Use the ID of the installation you actually use.
+Install or update [KOBO Brain for Dia](../../README.md#install-in-chrome) from the [same release](https://github.com/kobo-ai/kobo-extension/releases/tag/v0.13.0). You can eject the DMG after installing the app.
 
-The beta requires Python 3 for one-time registration. The DMG includes `register.py` next to the app. In Terminal, replace EXTENSION_ID with your ID and run this while the disk image is mounted. Adjust the second path if you installed the app elsewhere.
+1. On your Mac, choose **Connect browser** on the welcome screen or in **Settings**.
+2. In KOBO in Dia, choose **Connect Mac**. Allow communication with native apps if Dia asks.
+3. Check that the codes match, then choose **Allow connection** on your Mac.
 
-```sh
-python3 "/Volumes/KOBO Brain Beta/register.py" EXTENSION_ID "/Applications/KOBO Brain.app"
-```
+If your Mac is empty, choose **Copy and connect** in Dia to bring over your Brain, deals and sources. If both have data, compare the counts and choose **Use Mac Brain** to keep using the Mac workspace. Your original browser copy stays intact. If Dia is empty, it connects immediately. If both are empty, create a Brain on the Mac.
 
-Open the extension’s **Settings → Connect Mac** and allow communication with native apps. The toolbar opens your Mac Brain in Dia. Choose **Open app** to switch to the desktop window. Use **⌃⇧B** with a selection to capture a quote or without one for a full page. Right-clicking a selection also works. Choose **Save under**, select a dot or deal, then **Save to Mac**.
+Already connected? You can keep working. To repeat setup, choose **Connect browser** on the Mac and **Settings → Check connection** in Dia. The connection request expires after two minutes. KOBO listens only on this computer during setup. The browser sends its extension ID and a comparison code. Workspace data travels through native messaging.
+
+To move data manually, export a full backup and select **Open backup** on the Mac. Restoring replaces the destination workspace. Browser settings, scan history, sharing drafts and permissions stay in the original profile.
+
+## Save from Dia
+
+The toolbar opens your Mac Brain in Dia. Choose **Open app** to switch to the desktop window. Use **⌃⇧B** with a selection to capture a quote or without one for a full page. Right-clicking a selection also works. Choose **Save under**, select a dot or deal, then **Save to Mac**.
 
 After you quit KOBO, the next connected capture or workspace request starts the app in the menu bar. Dia keeps focus. Choose **Open app** in Dia or **Open KOBO Brain** in the menu bar to show the window.
 
@@ -28,7 +26,7 @@ While connected, both windows use the Mac workspace. Brain, Wiki, Deals, sources
 
 An open editor delays refresh. If another window saves first, copy your draft and reopen the latest version before retrying. If the connection drops, open the Mac app and retry. KOBO never silently switches to the browser copy.
 
-Choose **Disconnect Mac** in extension settings to return to the original browser copy. Connecting and disconnecting never merge or overwrite the two copies. To transfer later Mac edits back, export a full backup on the Mac and restore it in the disconnected browser. To remove the registration, delete only `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.kobonow.brain.json`. Moving the app or changing the extension ID requires running registration again. Registration permits one extension ID per macOS account.
+Choose **Disconnect Mac** in extension settings to return to the original browser copy. Connecting and disconnecting never merge or overwrite the two copies. To transfer later Mac edits back, export a full backup on the Mac and restore it in the disconnected browser. To remove the registration, delete only `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.kobonow.brain.json`. If you move the app or change the extension ID, repeat **Connect browser**. Approving a different extension replaces the previous registration for this macOS account.
 
 ## Try it
 
@@ -62,6 +60,7 @@ The self-test uses an isolated folder and ephemeral WebKit storage. It exercises
 For the browser integration check, run this from the repository root with the installed beta. It uses a disposable Chromium profile, a temporary host registration inside that profile and a separate Mac test workspace.
 
 ```sh
+node tests/mac-capture.test.js "$HOME/Applications/KOBO Brain.app" --pair
 node tests/mac-capture.test.js "$HOME/Applications/KOBO Brain.app"
 ```
 

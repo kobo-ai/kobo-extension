@@ -1,15 +1,11 @@
+import { setupBrowser } from './pairing.js';
 import { native, env, ready, refresh } from './bridge.js';
 import { newNote, importFile, importDocuments, exportWorkspace, showOnGraph, setView } from '../../extension/brain-page.js';
 import { el, sheet } from '../../extension/lib/ui.js';
 import { runChecks } from './checks.js';
 
 const $ = id => document.getElementById(id);
-const restore = $('welcome-restore');
-restore.className = 'btn';
-restore.textContent = 'Open a KOBO backup…';
-$('welcome').append(el('section',{class:'mac-import'},
-  el('strong',{text:'Already using KOBO?'}),
-  el('p',{text:'In the extension, choose Settings → Export backup. Open the ZIP here to copy your Brain, deals and sources to this Mac.'}),restore));
+setupBrowser();
 $('edition').textContent = 'Mac beta · ' + env.version;
 $('preferences').querySelector('section').append(
   el('button',{class:'quiet mac-backups',text:'Show automatic backups in Finder',onclick:() => native('backups')}),

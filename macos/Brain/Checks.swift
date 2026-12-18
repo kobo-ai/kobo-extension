@@ -1,4 +1,5 @@
 import Foundation
+import WebKit
 
 extension BrainApp {
     // Only --self-test uses this endpoint. The app always creates a temporary
@@ -48,3 +49,22 @@ extension BrainApp {
         }
     }
 }
+
+#if CAPTURE_TEST
+extension BrainApp {
+    func checkPairing(_ event:[String:String]) {
+        guard test && CommandLine.arguments.contains("--pair") else { return }
+        guard event["state"] == "confirm" else { print(event["state"] ?? "unknown"); fflush(stdout); return }
+        web.evaluateJavaScript("document.querySelector('.pair-code').textContent") { value,_ in
+            print(value as? String ?? "missing")
+            fflush(stdout)
+            DispatchQueue.global().async {
+                guard readLine() == "approve" else { return }
+                DispatchQueue.main.async {
+                    self.web.evaluateJavaScript("document.querySelector('.kobo-pair .primary').click()")
+                }
+            }
+        }
+    }
+}
+#endif

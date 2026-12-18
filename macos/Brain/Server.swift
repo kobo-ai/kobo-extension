@@ -39,7 +39,7 @@ extension BrainApp {
                     try IPC.check(fd)
                     let data = try IPC.read(client)
                     guard let request = try JSONSerialization.jsonObject(with:data) as? [String:Any],
-                          let op = request["op"] as? String, ["catalog","save","open","watch","snapshot","edit"].contains(op) else { continue }
+                          let op = request["op"] as? String, ["catalog","save","open","watch","snapshot","edit","migrate"].contains(op) else { continue }
                     if op == "watch" { self.observers.add(client); continue }
                     DispatchQueue.main.async {
                         func reply(_ data:Data) {

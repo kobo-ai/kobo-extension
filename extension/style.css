@@ -477,3 +477,10 @@ body.file-drop::after {
 .drop-hint { position: fixed; z-index: 12; background: var(--ink); color: white; padding: 7px 12px; font-size: 13px; font-weight: 600; border-radius: 8px; max-width: min(320px, 85vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .drop-hint.blocked { background: #83470b; }
 body:has(.graph.is-moving) #notice { pointer-events: none; }
+
+dialog.kobo-pair:not([open]) { display:none }
+dialog.kobo-pair { max-width:440px; gap:16px }
+.kobo-pair .row { flex-wrap:wrap }
+.kobo-pair .pair-code { font-size:32px; letter-spacing:.18em; font-variant-numeric:tabular-nums; background:var(--bg); padding:14px; text-align:center; border-radius:12px }
+.kobo-pair .pair-summary { display:grid; gap:10px; padding:16px; background:var(--bg); border-radius:12px; font-size:14px }
+.kobo-pair .pair-summary div { display:flex; flex-wrap:wrap; gap:4px 12px; justify-content:space-between }

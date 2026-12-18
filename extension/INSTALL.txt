@@ -1,4 +1,4 @@
-KOBO Brain 0.12.0 — test build (not from the Chrome Web Store)
+KOBO Brain 0.13.0 — test build (not from the Chrome Web Store)
 
 This beta is available for personal and internal business evaluation under the included LICENSE.
 
@@ -25,7 +25,8 @@ Use
 - Settings → "Export backup" saves Brain pages, deals and sources in kobo-backup.zip. Choose Settings → "Restore backup" to restore them together. Older notes-only ZIPs import without changing your deals.
 
 Mac beta (optional)
-Export a backup before connecting. Open it on the Mac welcome screen. Follow the one-time registration steps at https://github.com/kobo-ai/kobo-extension/blob/v0.12.0/macos/Brain/README.md#connect-dia and choose Settings → Connect Mac. Your browser copy stays separate until you disconnect.
+With Mac beta 0.4.0, choose Connect browser on the Mac, then Connect Mac in Dia. Approve only if the codes match. Follow the prompt in Dia to copy your Brain to an empty Mac or use the existing Mac Brain. Disconnect to return to the original browser copy.
+Already connected? To repeat setup, choose Connect browser on Mac and Settings → Check connection in Dia.
 
 Data
 Your brain stays local by default. In Drive-enabled builds, choose Google Drive sync to send a reading copy to your Google account.

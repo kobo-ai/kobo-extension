@@ -69,10 +69,10 @@ export async function browserRequest(request,apply) {
     return await navigator.locks.request(B.BRAIN_KEY, () => navigator.locks.request(DEALS_KEY, async () => {
       const brain = await B.load(), deals = await loadDeals();
       if (request.op === 'catalog') return catalog(brain,deals);
-      if (!['save','edit'].includes(request.op)) throw Error('Unknown action.');
+      if (!['save','edit','migrate'].includes(request.op)) throw Error('Unknown action.');
       if (document.querySelector('dialog[open]:not(#preferences), #sheet:not([hidden]), #kickoff:not([hidden]), #wiki:not([hidden]) textarea, #topic-bar:not([hidden])'))
         throw Error('Finish the open edit or close the dialog on your Mac, then retry.');
-      if (request.op === 'edit') return edit(request,brain,deals,apply);
+      if (request.op === 'edit' || request.op === 'migrate') return edit(request,brain,deals,apply);
       return save(brain,deals,request);
     }));
   } catch (error) {

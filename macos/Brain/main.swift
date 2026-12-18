@@ -21,7 +21,7 @@ func showError(_ text: String) {
     alert.runModal()
 }
 
-final class BrainApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
+final class BrainApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMessageHandlerWithReply, WKNavigationDelegate, WKUIDelegate {
     var store: Store!
     var web: WKWebView!
     var window: NSWindow!
@@ -32,6 +32,23 @@ final class BrainApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
     var deferred: [String:String]?
     var checks = 0
     let observers = WorkspaceObservers()
+    private var pairingBrowser: NSRunningApplication?
+    lazy var pairing = BrowserPairing(
+        directory:test ? store.workspace.deletingLastPathComponent().appendingPathComponent("NativeMessagingHosts") :
+            fm.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/Google/Chrome/NativeMessagingHosts"),
+        host:Bundle.main.executableURL!.deletingLastPathComponent().appendingPathComponent("KOBOHost")
+    ) { [weak self] event in
+        guard let self, self.ready else { return }
+        if event["state"] == "confirm" {
+            let front = NSWorkspace.shared.frontmostApplication
+            self.pairingBrowser = ["company.thebrowser.dia","company.thebrowser.Browser","com.google.Chrome"].contains(front?.bundleIdentifier ?? "") ? front : nil
+            self.show()
+        }
+        self.web.callAsyncJavaScript("window.koboPairEvent?.(event)", arguments:["event":event],in:nil,in:.page,completionHandler:nil)
+        #if CAPTURE_TEST
+        self.checkPairing(event)
+        #endif
+    }
     let socketPath = test ? "/tmp/kobo-" + UUID().uuidString + ".sock" : IPC.path
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -59,6 +76,7 @@ final class BrainApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
         web.allowsBackForwardNavigationGestures = true
         window = NSWindow(contentRect:web.frame,styleMask:[.titled,.closable,.miniaturizable,.resizable],backing:.buffered,defer:false)
         window.title = "KOBO Brain"
+        window.delegate = self
         window.contentView = web
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width:800,height:550)
@@ -92,6 +110,11 @@ final class BrainApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
             pendingAlert = nil
             DispatchQueue.main.async { showError(text) }
         }
+    }
+    func windowWillClose(_ notification:Notification) {
+        pairing.stop()
+        pairingBrowser = nil
+        web.evaluateJavaScript("document.querySelector('dialog.kobo-pair[open]')?.close()")
     }
     func applicationShouldHandleReopen(_ sender:NSApplication,hasVisibleWindows flag:Bool) -> Bool { show(); return true }
     func applicationWillTerminate(_ notification:Notification) {
@@ -236,7 +259,7 @@ final class BrainApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
             NSWorkspace.shared.open(url)
         }
     }
-    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { ready = false }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) { ready = false; pairing.stop() }
     func webView(_ webView:WKWebView,didFailProvisionalNavigation navigation:WKNavigation!,withError error:Error) {
         if (error as NSError).code != NSURLErrorCancelled { showError(error.localizedDescription) }
     }
@@ -269,6 +292,16 @@ final class BrainApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
         }
         do {
             switch op {
+            case "pairStart":
+                pairingBrowser = nil
+                try pairing.start()
+                reply(true,nil)
+            case "pairApprove":
+                try pairing.approve(field("code"))
+                if !test { pairingBrowser?.activate(options:[]) }
+                pairingBrowser = nil
+                reply(true,nil)
+            case "pairCancel": pairing.stop(); reply(true,nil)
             case "read":
                 let json = try store.read()
                 #if CAPTURE_TEST
@@ -277,7 +310,7 @@ final class BrainApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
                 let autoChecks = test
                 #endif
                 reply(["json":json,"revision":store.revision(json),"version":appVersion,"shortcut":shortcut != nil,
-                       "connector":store.connector.path,"test":autoChecks],nil)
+                       "connector":store.connector.path,"test":autoChecks,"registered":pairing.registered],nil)
             case "commit":
                 let version = try store.commit(field("json"),expected:field("revision"),archive:field("archive"))
                 reply(version,nil)
@@ -288,6 +321,9 @@ final class BrainApp: NSObject, NSApplicationDelegate, WKScriptMessageHandlerWit
             case "ready":
                 ready = true
                 reply(true,nil)
+                #if CAPTURE_TEST
+                if CommandLine.arguments.contains("--pair") { web.evaluateJavaScript("document.querySelector('#pair-browser').click()") }
+                #endif
                 if let payload = deferred { deferred = nil; send(payload) }
             case "alert","fault":
                 let text = try field("text")

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.0 · Mac beta 0.4.0
+
+- Connect Dia by confirming matching codes. Copy pages, deals and sources to an empty Mac without a ZIP. Keep your browser copy when you disconnect.
+
 ## 0.12.0 · Mac beta 0.3.1
 
 - Wake KOBO in the menu bar when Dia needs the Mac workspace. Captures leave the browser in front.

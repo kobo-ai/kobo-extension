@@ -14,13 +14,17 @@ async function run() {
   const bin = path.join(app,'Contents/MacOS');
   const source = path.resolve('macos/Brain');
   const ext = path.join(temp,'extension');
+  const pairing = process.argv.includes('--pair');
+  const testPort = 50000 + process.pid % 10000;
   const name = 'com.kobonow.check' + process.pid;
   let ctx, child, workspace, socket;
   try {
     execFileSync('ditto',[process.argv[2],app]);
-    execFileSync('xcrun',['swiftc','-D','CAPTURE_TEST','main.swift','Store.swift','Checks.swift','IPC.swift','Server.swift','-o',bin+'/KOBOBrain'],{cwd:source});
+    const pairSource = temp+'/Pairing.swift';
+    fs.writeFileSync(pairSource,fs.readFileSync(source+'/Pairing.swift','utf8').replaceAll('com.kobonow.brain',name).replaceAll('49723',String(testPort)));
+    execFileSync('xcrun',['swiftc','-D','CAPTURE_TEST','main.swift','Store.swift','Checks.swift','IPC.swift','Server.swift',pairSource,'-o',bin+'/KOBOBrain'],{cwd:source});
     execFileSync('codesign',['--force','--sign','-',app]);
-    child = spawn(bin+'/KOBOBrain',['--self-test'],{stdio:['ignore','pipe','inherit']});
+    child = spawn(bin+'/KOBOBrain',['--self-test',pairing?'--pair':'--capture'],{stdio:['pipe','pipe','inherit']});
     const lines = readline.createInterface({input:child.stdout})[Symbol.asyncIterator]();
     socket = (await lines.next()).value;
     workspace = (await lines.next()).value;
@@ -34,11 +38,73 @@ async function run() {
     manifest.host_permissions = ['https://article.example/*'];
     fs.writeFileSync(ext+'/manifest.json',JSON.stringify(manifest));
     const modulePath = ext+'/lib/mac-capture.js';
-    fs.writeFileSync(modulePath,fs.readFileSync(modulePath,'utf8').replace('com.kobonow.brain',name));
-    ctx = await chromium.launchPersistentContext(temp+'/profile',{channel:'chromium',headless:true,reducedMotion:'reduce',
+    fs.writeFileSync(modulePath,fs.readFileSync(modulePath,'utf8').replace('com.kobonow.brain',name).replace('49723',String(testPort)));
+    ctx = await chromium.launchPersistentContext(temp+'/profile',{channel:'chromium',env:{...process.env,KOBO_TEST_SOCKET:socket},headless:true,reducedMotion:'reduce',
       args:['--disable-extensions-except='+ext,'--load-extension='+ext]});
     const sw = ctx.serviceWorkers()[0] || await ctx.waitForEvent('serviceworker');
     const base = sw.url().replace(/background.js$/,'');
+    if (pairing) {
+      // Only this disposable profile can see the registration created by the test app.
+      const dir = path.join(path.dirname(workspace),'NativeMessagingHosts');
+      fs.mkdirSync(dir,{recursive:true});
+      const file = path.join(dir,name+'.json');
+      fs.mkdirSync(temp+'/profile/NativeMessagingHosts',{recursive:true});
+      fs.symlinkSync(file,temp+'/profile/NativeMessagingHosts/'+name+'.json');
+      const p = await ctx.newPage();
+      p.setDefaultTimeout(7500);
+      p.on('pageerror',console.error);
+      p.on('console',m=>{ if (m.type()==='error') console.error(m.text()); });
+      await p.goto(base+'brain.html');
+      await p.locator('#welcome:visible').getByText('Connect Mac',{exact:true}).waitFor();
+      const original = await p.evaluate(async()=>{
+        const B=await import('./lib/brain.js'),D=await import('./lib/deals.js');
+        const brain=B.createProfile({company:'Test Studio'});
+        B.capture(brain,{title:'Article',text:'Quote',url:'https://example.org/quote',links:[]});
+        await B.save(brain);
+        const id=await D.createDeal('Acorn');
+        await D.saveDealNote(id,{title:'Pitch',text:'Local',url:'example.org'});
+        return chrome.storage.local.get(['kobo.brain','kobo.dealReviews']);
+      });
+      await p.reload();
+      const ready=(await lines.next()).value;
+      assert.equal(ready,'waiting');
+      const pairURL = 'http://127.0.0.1:'+testPort+'/kobo/pair/345123';
+      for (const origin of ['https://example.com','null','chrome-extension://invalid']) {
+        await assert.rejects(fetch(pairURL,{method:'POST',headers:{Origin:origin}}));
+        assert.equal(fs.existsSync(file),false);
+      }
+      const connect = ()=>p.locator('.side-actions').getByText('Connect Mac',{exact:true}).click();
+      await connect();
+      const code=await p.locator('.pair-code:visible').innerText();
+      assert.equal((await lines.next()).value,code);
+      assert.equal(fs.existsSync(file),false);
+      child.stdin.write('approve\n');
+      const approve = p.getByText('Copy and connect',{exact:true});
+      try { await approve.waitFor(); } catch(e) { console.error(await p.locator('.kobo-pair').innerText()); throw e; }
+      assert.equal(fs.existsSync(workspace),false);
+      assert.deepEqual(JSON.parse(fs.readFileSync(file)).allowed_origins,[base]);
+      await approve.click();
+      await p.locator('#mac-label:visible').waitFor();
+      assert.deepEqual(read()['kobo.brain'],original['kobo.brain']);
+      assert.deepEqual(read()['kobo.dealReviews'],original['kobo.dealReviews']);
+      assert.deepEqual(await p.evaluate(()=>chrome.storage.local.get(['kobo.brain','kobo.dealReviews'])),original);
+      const full = fs.readFileSync(workspace,'utf8');
+      await p.evaluate(()=>chrome.storage.local.remove('kobo.macCapture'));
+      await p.locator('#mac-label:visible').waitFor({state:'hidden'});
+      await connect();
+      await p.getByText('Use Mac Brain',{exact:true}).waitFor();
+      await p.locator('.kobo-pair').getByText('Cancel',{exact:true}).click();
+      assert.equal(fs.readFileSync(workspace,'utf8'),full);
+      await p.evaluate(async()=>{
+        const {macRequest}=await import('./lib/mac-capture.js');
+        const {revision}=await macRequest({op:'catalog'});
+        const error=await macRequest({op:'migrate',expected:revision,json:JSON.stringify({'kobo.brain':{files:{},company:''}})}).catch(e=>e.message);
+        if (!String(error).includes('already in use')) throw Error('Should reject migration over existing data: '+error);
+      });
+      assert.equal(fs.readFileSync(workspace,'utf8'),full);
+      console.log('PASS Mac setup, rejected web origins, matching code, native registration, consent, exact migration, preserved browser copy, reconnect and overwrite protection');
+      return;
+    }
     const wrapper = temp+'/check';
     fs.writeFileSync(wrapper,'#!/bin/sh\nexport KOBO_TEST_SOCKET="'+socket+'"\nexec "'+bin+'/KOBOHost" "$@"\n',{mode:0o700});
     {

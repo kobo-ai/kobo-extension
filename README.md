@@ -102,7 +102,13 @@ KOBO checks rendered selections, text, HTML, and Word documents for specific for
 
 ## Mac beta
 
-[KOBO Brain for Mac](macos/Brain/README.md) runs Brain, Wiki, Deals and sharing in Swift and WKWebView on Apple silicon. Download the **KOBO-Brain-0.3.1-arm64.dmg** from [Releases](https://github.com/kobo-ai/kobo-extension/releases). This beta requires macOS 15 or later and is not notarized. To start from an existing browser Brain, choose **Settings → Export backup** and open the ZIP on the Mac welcome screen. Then [connect Dia](macos/Brain/README.md#connect-dia). Both windows now use the same Mac workspace. Saves appear in both, including quotes, pages and deal sources. The Mac keeps the ten most recent workspace backups. Disconnecting returns to your original browser copy. There is no automatic merge.
+[KOBO Brain for Mac](macos/Brain/README.md) runs Brain, Wiki, Deals and sharing on Apple silicon with macOS 15 or later. This beta is not notarized. The Mac app keeps the ten most recent workspace backups.
+
+1. Download **KOBO-Brain-0.4.0-arm64.dmg** and **kobo-extension.zip** from the [same release](https://github.com/kobo-ai/kobo-extension/releases/tag/v0.13.0). [Install or update the extension](#install-in-chrome) in Dia. Quit any running copy of KOBO Brain, drag the app into Applications and open it there.
+2. On the Mac welcome screen or in **Settings**, choose **Connect browser**. In Dia, open KOBO and choose **Connect Mac**.
+3. If both codes match, choose **Allow connection** on your Mac. To bring your browser Brain to an empty Mac, choose **Copy and connect** in Dia.
+
+Already connected? Keep working, or [check the connection](macos/Brain/README.md#connect-dia). If both workspaces contain data, **Use Mac Brain** switches Dia to the Mac workspace. Disconnecting returns you to your original browser copy. The two copies stay separate.
 
 ## Mac capture prototype
 

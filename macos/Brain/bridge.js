@@ -98,8 +98,16 @@ export function ready(action) {
       const data = Object.fromEntries(sharedKeys.map(key => [key,state[key]]));
       return {revision,json:JSON.stringify(data)};
     }
+    if (request.op === 'catalog') {
+      await pending;
+      const result = await browserRequest(request);
+      return {...result, revision, canImport:!state[STATUS_KEY] &&
+        !Object.keys(state[BRAIN_KEY]?.files || {}).length && !state[DEALS_KEY]?.length};
+    }
     return browserRequest(request, (patch, expected) => {
       if (!expected || Object.keys(patch).some(k => !sharedKeys.includes(k))) throw Error('Invalid workspace edit.');
+      if (request.op === 'migrate' && (state[STATUS_KEY] || Object.keys(state[BRAIN_KEY]?.files || {}).length ||
+          state[DEALS_KEY]?.length || 'kobo.trustlog' in patch)) throw Error('Mac Brain is already in use.');
       return update(patch, expected);
     });
   };
