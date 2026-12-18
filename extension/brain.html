@@ -6,6 +6,7 @@
 <title>KOBO Brain</title>
 <link rel="icon" href="icons/icon-32.png">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="branch-picker.css">
 </head>
 <body>
 <div class="app">
@@ -27,8 +28,9 @@
       </div>
     </div>
     <input id="import-file" type="file" accept=".zip,application/zip" hidden>
+    <input id="branch-input" type="file" accept=".kobo" hidden>
     <input id="folder-input" type="file" webkitdirectory hidden>
-    <input id="document-input" type="file" accept=".md,.markdown,.txt,.html,.htm,.xhtml,.docx" multiple hidden>
+    <input id="document-input" type="file" accept=".kobo,.md,.markdown,.txt,.html,.htm,.xhtml,.docx" multiple hidden>
     <dialog class="sheet" id="preferences" aria-labelledby="settings-title">
       <div class="section-head"><h2 id="settings-title">Settings</h2><button class="ghost" id="close-settings" type="button">Done</button></div>
       <section><h3>Workspace backup</h3>
@@ -51,7 +53,7 @@
         <button type="button" role="tab" data-view="wiki" aria-selected="false">Wiki</button>
         <button type="button" role="tab" data-view="deals" aria-selected="false">Deals</button></span>
         <span class="pill" id="stats">Empty brain</span></span>
-      <span class="ctl" id="tools-brain"><label class="layout-label">Layout <select id="layout" class="ghost"><option value="organic">Organic</option><option value="locked">Locked</option></select></label><button class="ghost" id="link-topic" type="button" aria-expanded="false" aria-controls="topic-bar">Link to topic</button><button class="ghost" id="pause" type="button" aria-pressed="false">Pause motion</button></span>
+      <span class="ctl" id="tools-brain"><button class="ghost" id="share-branches" type="button">Share</button><label class="layout-label">Layout <select id="layout" class="ghost"><option value="organic">Organic</option><option value="locked">Locked</option></select></label><button class="ghost" id="link-topic" type="button" aria-expanded="false" aria-controls="topic-bar">Link to topic</button><button class="ghost" id="pause" type="button" aria-pressed="false">Pause motion</button></span>
       <span class="ctl" id="tools-wiki" hidden><button class="ghost" id="edit" type="button">Edit</button><button class="ghost" id="show-in-brain" type="button">Show in brain</button><button class="ghost" id="delete-page" type="button" hidden>Delete page</button></span>
       <form id="topic-bar" hidden>
         <label for="graph-topic">Topic</label><input id="graph-topic" list="graph-topics" maxlength="80" placeholder="Pick or create a topic" autocomplete="off" required><datalist id="graph-topics"></datalist>
@@ -72,7 +74,7 @@
           <p>Keep notes, people and sources connected. Select a dot to see what’s linked.</p>
           <button class="btn primary" id="start-own" type="button">Create a brain</button>
           <button class="btn" id="see-demo" type="button">Explore a sample</button>
-          <div class="row"><button class="quiet" id="start-deal" type="button">Review a deal</button><button class="quiet" id="welcome-restore" type="button">Restore backup</button></div>
+          <div class="row"><button class="quiet" id="start-deal" type="button">Review a deal</button><button class="quiet" id="welcome-branch" type="button">Import .kobo</button><button class="quiet" id="welcome-restore" type="button">Restore backup</button></div>
         </div>
         <div id="kickoff" hidden>
           <form id="kick-form">

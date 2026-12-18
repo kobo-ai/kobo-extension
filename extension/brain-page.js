@@ -1,3 +1,4 @@
+import { reviewBranch } from './lib/branch-import.js';
 import { pickDots } from './lib/dot-picker.js';
 import { connectDots, dotMap, moveDot, neighbors } from './lib/dot-links.js';
 import { confirmPageRemoval, scannedFolders } from './lib/page-removal.js';
@@ -546,6 +547,9 @@ async function renderImport() {
   const count = (state) => files.filter((p) => B.trust(brain.files[p]) === state).length;
   inner.append(el('section', { class: 'import-options' },
     el('h1', { text: 'Import documents' }),
+    el('div', { class: 'row' },
+      el('button', { class: 'btn', type: 'button', id: 'import-branch', onclick: () => $('branch-input').click() }, 'Import .kobo'),
+      el('span', { class: 'muted', text: 'Preview shared branches before adding them.' })),
     el('p', { text: 'Drop TXT, Markdown, HTML or DOCX files here. KOBO checks them before saving.' }),
     el('div', { class: 'row' },
       el('button', { class: 'btn primary', id: 'scan-folder', type: 'button', onclick: pickFolder }, 'Choose folder'),
@@ -703,11 +707,29 @@ $('import-file').addEventListener('change', (e) => { const file = e.target.files
   fail(messages[err.message] || 'Could not restore this ZIP. Check the file and available browser storage.');
 }); });
 $('folder-input').addEventListener('change', (e) => { const list = F.fromInput(e.target.files); const first = e.target.files[0]; const name = first && first.webkitRelativePath ? first.webkitRelativePath.split('/')[0] : 'Folder'; e.target.value = ''; if (list.length) folderScan(list, name); else fail('No documents found. Choose another folder.'); });
+$('welcome-branch').onclick = () => $('branch-input').click();
+$('branch-input').onchange = event => {
+  importDocuments(event.target.files);
+  event.target.value = '';
+};
 $('document-input').onchange = event => {
   importDocuments(event.target.files);
   event.target.value = '';
 };
 function importDocuments(files) {
+  const branches = [...files].filter(file => /\.kobo$/i.test(file.name));
+  if (branches.length) {
+    if (files.length !== 1) return fail('Import one .kobo file at a time.');
+    fail('');
+    reviewBranch(branches[0], $('sheet'), saved => {
+      brain = saved.brain;
+      draw({ highlight: saved.result.focus });
+      showOnGraph(saved.result.focus);
+      blink();
+      notify(plural(saved.result.added, 'dot') + ' added',saved.result.focus);
+    }).catch(err => fail(err.message || 'Couldn’t read this .kobo file.'));
+    return;
+  }
   const list = F.fromInput(files);
   if (list.length) folderScan(list, 'Selected files');
   else fail('No documents found. Choose other files.');
@@ -750,6 +772,10 @@ $('preferences').onclose = () => {
 $('preferences').addEventListener('click', event => {
   if (event.target.closest('#export, #import, #demo, #capture-shortcut, #share-pages')) $('preferences').close();
 }, true);
+$('share-branches').onclick = () => {
+  const selection = open && open !== 'README.md' ? '#at=' + encodeURIComponent(open) : '';
+  chrome.tabs.create({ url: chrome.runtime.getURL('share.html' + selection) });
+};
 $('share-pages').onclick = () => exportPages($('sheet'), brain);
 $('open-import').onclick = () => setView('import');
 $('feedback').addEventListener('click', () => {

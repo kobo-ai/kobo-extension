@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+- Choose **Brain → Share** to turn selected branches into a local draft. Edit the highlights, check sources, preview mobile and desktop layouts, and download a social card.
+- Choose **Export .kobo** to share selected dots and their links. Review the recipient view and choose whether to include a byline.
+- Choose **Import → Import .kobo** to scan a file, review its notes and add selected branches. Existing notes and deals stay in place. Repeated imports skip unchanged dots.
+
 ## 0.10.0 · preview
 
 - Preview a Brain and create linked people, departments and tools in three steps.

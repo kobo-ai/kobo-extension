@@ -1,11 +1,12 @@
 {
   "name": "kobo-brain-extension",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
   "description": "KOBO Brain Chrome extension: company brain as graph and wiki, with a hidden-text scanner. Runs locally.",
   "scripts": {
     "test:product": "node tests/product.test.js",
     "test:dots": "node tests/dots.test.js && node tests/drag-dots.test.js",
+    "test:share": "node tests/share.test.js && node tests/branch-file.test.js",
     "test:capture": "node tests/capture-parent.test.js",
     "store:shots": "node tests/store-shots.js",
     "test:scan": "node tests/scan.test.mjs",
@@ -15,7 +16,7 @@
     "test:corpus": "node tests/corpus/corpus.test.js && node tests/corpus/wording.mjs && node tests/corpus/wording-heldout.mjs",
     "test:day": "node tests/combined/tester-day.js",
     "test:roundtrip": "node tests/combined/round-trip.js",
-    "test": "npm run test:scan && npm run test:page && npm run test:handover && npm run test:e2e && npm run test:corpus && npm run test:day && npm run test:feedback && npm run test:drive && npm run test:deals && npm run test:topics && npm run test:updates && npm run test:backup && npm run test:product && npm run test:dots && npm run test:capture",
+    "test": "npm run test:scan && npm run test:page && npm run test:handover && npm run test:e2e && npm run test:corpus && npm run test:day && npm run test:feedback && npm run test:drive && npm run test:deals && npm run test:topics && npm run test:updates && npm run test:backup && npm run test:product && npm run test:dots && npm run test:capture && npm run test:share",
     "package": "python3 scripts/package.py",
     "test:feedback": "node tests/feedback.test.js",
     "test:deals": "node tests/deals.test.js && node tests/managed-deal.test.js",

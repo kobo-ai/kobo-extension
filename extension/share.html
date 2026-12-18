@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="icons/icon-32.png">
+  <title>Share · KOBO Brain</title>
+  <link rel="stylesheet" href="fonts.css">
+  <link rel="stylesheet" href="share.css">
+  <script type="module" src="share.js"></script>
+<link rel="stylesheet" href="branch-picker.css">
+</head>
+<body>
+  <header id="bar">
+    <div id="brand"><a href="brain.html" aria-label="Open KOBO Brain"></a><span id="status" role="status">Local preview</span></div>
+    <div class="modes" aria-label="Preview size" role="group" hidden>
+      <button data-mode="desktop" aria-pressed="true">Desktop</button>
+      <button data-mode="mobile" aria-pressed="false">Mobile</button>
+      <button data-mode="card" aria-pressed="false">Social card</button>
+    </div>
+    <div class="actions">
+      <button id="drafts">Drafts</button>
+      <button id="export-branch" hidden>Export .kobo</button>
+      <button id="edit" class="primary" hidden>Edit page</button>
+    </div>
+  </header>
+  <main>
+    <section id="welcome" hidden><h1>Share a branch</h1><p>Make a local preview from your notes and sources.</p><button id="start" class="primary">Choose dots</button></section>
+    <article id="paper" hidden></article>
+    <section id="social" hidden>
+      <canvas width="1200" height="630" aria-label="Social card preview"></canvas>
+      <div class="actions"><span>1200 × 630 PNG · Only the image is exported</span><button class="primary" id="download">Download PNG</button></div>
+    </section>
+  </main>
+  <dialog aria-labelledby="dialog-title"></dialog>
+  <div id="import-preview" hidden></div>
+</body>
+</html>

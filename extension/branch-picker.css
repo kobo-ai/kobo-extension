@@ -1,0 +1,13 @@
+.branch-picker { overflow:auto; min-height:110px; max-height:46dvh; overscroll-behavior:contain; padding:2px; font:400 14px/1.45 Inter,sans-serif; text-align:left }
+.branch-picker section { border:1px solid #d6e0d8; border-radius:10px; overflow:hidden; background:white }
+.branch-picker section + section { margin-top:12px }
+.branch-picker .branch-heading, .branch-picker .branch-row { display:flex; gap:12px; align-items:flex-start; margin:0; padding:11px 14px; cursor:pointer }
+.branch-picker .branch-heading { background:#e9f4ed; align-items:center; overflow-wrap:anywhere; font-size:15px; color:#143f2d }
+.branch-heading span { margin-left:auto; font-size:13px }
+.branch-picker .branch-row { border-top:1px solid #e6ebe7; padding-left:26px }
+.branch-picker input[type=checkbox] { width:18px; height:18px; flex:none; padding:0; margin:1px 0; cursor:pointer; accent-color:#00684c }
+.branch-picker details { border:none; margin:0; flex:1; min-width:0 }
+.branch-picker summary { padding:0; font-size:14px; font-weight:500; cursor:pointer; overflow-wrap:anywhere }
+.branch-picker details p { font-size:13px; margin:9px 0 0; overflow-wrap:anywhere; white-space:pre-line; color:#42594e }
+.branch-summary { font-size:14px; color:#395348; overflow-wrap:anywhere }
+.branch-summary[role=alert]:not(:empty) { color:#983a20 }
