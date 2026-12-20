@@ -74,12 +74,6 @@ export function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 4000);
 }
 
-export function summary(s) {
-  if (!s.files) return 'Empty brain';
-  const n = (count, word) => `${count} ${word}${count === 1 ? '' : 's'}`;
-  return `${n(s.files, 'file')} · ${n(s.links, 'link')}`;
-}
-
 /** Short human date for logs and badges. */
 export function when(ms) {
   const d = new Date(ms); const now = new Date();

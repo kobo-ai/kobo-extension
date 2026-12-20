@@ -212,11 +212,18 @@ export function createProfile(input) {
     ['people', 'People', [safe(input.name), ...names]],
     ['departments', 'Departments', input.departments || []],
     ['ai', 'AI', input.ai || []],
-    ['tools', 'Tools', input.tools || []],
+    ['tools', 'Apps', input.tools || []],
+    ['storage', 'Storage', input.storage || []],
   ];
   if (company) put(brain, 'company.md', '# ' + company + '\n\n' + safe(input.what));
+  const website = sourceURL(input.website);
+  if (website) {
+    const path = company ? 'company/website.md' : 'website.md';
+    put(brain, path, '# Website\n\nSource URL: ' + website + (company ? '\n\n[[company]]' : ''));
+  }
   for (const [key, label, values] of sections) {
-    const items = [...new Set(values.filter(Boolean))];
+    const items = [...new Map(values.map(value => safe(value).slice(0, 120)).filter(Boolean)
+      .map(value => [value.toLowerCase(), value])).values()];
     if (!items.length) continue;
     put(brain, key + '.md', '# ' + label + '\n');
     for (const title of items) {
@@ -286,7 +293,9 @@ export function linkTopic(brain, input, members) {
 
 export function sourceURL(value) {
   try {
-    const url = new URL(value);
+    const address = String(value || '').trim();
+    const bare = /^(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]+(?::\d+)?(?:[/?#]|$)/u.test(address);
+    const url = new URL(bare ? 'https://' + address : address);
     if (!['http:', 'https:'].includes(url.protocol)) return '';
     url.username = ''; url.password = '';
     return url.href;

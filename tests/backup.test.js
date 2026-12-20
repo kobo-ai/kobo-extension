@@ -57,7 +57,8 @@ async function run() {
     const full = path.join(temp, 'full.zip');
     await backup(src, full);
     const dst = await profile('target');
-    const [chooser] = await Promise.all([dst.waitForEvent('filechooser'), dst.click('#welcome-restore')]);
+    await dst.click('#existing-brain');
+    const [chooser] = await Promise.all([dst.waitForEvent('filechooser'), dst.locator('#sheet').getByRole('button', { name: 'Restore backup' }).click()]);
     await chooser.setFiles(full);
     await dst.getByRole('button', { name: /North Diligence/ }).waitFor();
     const read = () => dst.evaluate(() => chrome.storage.local.get(['kobo.brain', 'kobo.dealReviews']));

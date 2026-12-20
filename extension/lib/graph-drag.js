@@ -45,7 +45,7 @@ export function branchDrag(graph, node, event) {
       if (target) {
         if (target.path === (previous || 'README.md')) blocked = 'Already here';
         for (let p = target.path; p; p = parents.get(p)) {
-          if (p === child) { blocked = 'Can’t move under a child'; break; }
+          if (p === child) { blocked = 'That move would create a loop'; break; }
         }
         target.el.classList.add(blocked ? 'drop-blocked' : 'drop-target');
       }

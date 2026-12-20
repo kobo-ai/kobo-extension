@@ -93,7 +93,7 @@ async function run() {
     await save();
     await stage('New article','A new reference.');
     await page.click('#c-add');
-    await dialog.getByRole('checkbox',{name:'Tools',exact:true}).check();
+    await dialog.getByRole('checkbox',{name:'Apps',exact:true}).check();
     await dialog.locator('.primary').click();
     await save();
     const parents = await page.evaluate(async () => {

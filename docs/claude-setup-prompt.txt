@@ -22,7 +22,7 @@ If I see Export Brain notes instead, that older ZIP contains only Markdown pages
 For a move, keep the old installation until I’ve verified the restore. Install the same edition in the new browser or profile using INSTALL KOBO. If I’m moving computers, copy the backup ZIP to the new computer. Leave it zipped and follow RESTORE below.
 
 RESTORE
-In the destination browser, open KOBO. Choose Restore backup on the welcome screen or Settings → Restore backup. On older builds, use Import backup in the sidebar. Select my saved kobo-backup.zip. KOBO scans the text. If it flags wording, let me review it and choose what to keep.
+In the destination browser, open KOBO. Choose Already using KOBO? → Restore backup or Settings → Restore backup. If Restore backup appears directly on the welcome screen, use it. On older builds, use Import backup in the sidebar. Select my saved kobo-backup.zip. KOBO scans the text. If it flags wording, let me review it and choose what to keep.
 If KOBO asks “Replace your workspace?”, explain that restoring replaces the destination’s Brain and pipeline. If I have work there to keep, choose Back up current workspace and save that ZIP separately. Choose Replace workspace only when I intend to replace those contents.
 If all I have is an older notes-only ZIP, I can import it to restore pages. Existing destination deals stay in place. To bring over my old deals, use Settings → Export backup in the original profile if it’s still available.
 After a move, have me open a familiar Brain note, then a deal in its expected pipeline stage and one of its saved sources. If anything is missing, keep the original installation and backup while we check. Set up Claude or Drive again in the new profile if I used them.

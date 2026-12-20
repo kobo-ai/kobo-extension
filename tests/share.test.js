@@ -31,7 +31,8 @@ async function run() {
     });
     await page.reload();
     const opened = ctx.waitForEvent('page');
-    await page.locator('#share-branches').click();
+    assert.ok(await page.locator('#share-branches').isHidden());
+    await page.evaluate(() => chrome.tabs.create({url: chrome.runtime.getURL('share.html')}));
     const p = await opened;
     const dot = name => p.locator('.dots label').filter({hasText:name}).locator('input');
     const click = name => p.getByRole('button',{name,exact:true}).click();

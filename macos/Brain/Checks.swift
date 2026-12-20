@@ -6,6 +6,23 @@ extension BrainApp {
     // workspace in that mode, with an ephemeral WebKit data store.
     func check(_ args:[String:Any], _ reply:@escaping(Any?,String?)->Void) throws {
         switch args["phase"] as? String {
+        case "discovery":
+            let home = store.workspace.deletingLastPathComponent()
+            let support = home.appendingPathComponent("Library/Application Support")
+            func fixture(_ path:String, _ id:String) throws {
+                try fm.createDirectory(at:support.appendingPathComponent(path + "/Local Extension Settings/" + id),
+                                       withIntermediateDirectories:true)
+            }
+            let other = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+            let known = BrowserDiscovery.unpackedID(home.path + "/Applications/KOBO Brain Preview")
+            try fixture("Dia/User Data/Default",other)
+            try fixture("Arc/User Data/Guest Profile",known)
+            guard BrowserDiscovery.detect(home:home,registeredID:nil).isEmpty,
+                  BrowserDiscovery.detect(home:home,registeredID:other) == ["Dia"] else { throw Problem("Browser false positive") }
+            try fixture("Dia/User Data/Profile 2",known)
+            try fixture("Dia/User Data/Profile 3",known)
+            try fixture("Google/Chrome/Default","eamjipemflfmonagngmociefkigoaajl")
+            reply(true,nil)
         case "browser":
             let process = Process(), input = Pipe(), output = Pipe()
             let data = try JSONSerialization.data(withJSONObject:args["request"]!)

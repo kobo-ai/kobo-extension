@@ -36,8 +36,7 @@ async function run() {
       await btn('Save to deal').click();
       await page.getByText('Sources (1)', { exact: true }).waitFor();
     };
-    await page.goto(base + '/brain.html');
-    await btn('Review a deal').click();
+    await page.goto(base + '/brain.html#deals');
     await pipeline.waitFor();
     assert.equal(await page.locator('.pipeline-lane').count(), 5);
     await create('Signal');

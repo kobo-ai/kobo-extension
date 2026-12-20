@@ -31,9 +31,8 @@ async function run() {
     const page = await ctx.newPage();
     const cdp = await ctx.newCDPSession(page);
     await cdp.send('Browser.setDownloadBehavior', { behavior: 'default' });
-    await page.goto(new URL('/brain.html', worker.url()).href);
+    await page.goto(new URL('/brain.html#deals', worker.url()).href);
     const button = name => page.getByRole('button', { name, exact: true });
-    await button('Review a deal').click();
     await button('New deal').click();
     await page.getByLabel('Deal name').fill('Managed Deal');
     await button('Create deal').click();

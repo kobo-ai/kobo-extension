@@ -13,9 +13,9 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
   const store = () => page.evaluate(() => chrome.storage.local.get(null));
   // 1 extension: own brain + one saved passage with hidden text
   await page.goto(`chrome-extension://${id}/brain.html`); await page.click('#start-own');
-  await page.fill('#k-company', 'Harbor Seed'); await page.fill('#k-what', 'Seed fund in Berlin.'); await page.fill('#k-name', 'Anna Weiss');
-  await page.click('#kick-next'); await page.click('#kick-next'); await page.check('input[name=ai][value=Claude]');
-  await page.click('#kick-next'); await page.waitForSelector('#kickoff', { state: 'hidden' });
+  await page.fill('#k-company', 'Harbor Seed'); await page.fill('#k-website', 'harbor.example'); await page.fill('#k-name', 'Anna Weiss');
+  await page.click('#kick-next'); await page.check('input[name=ai][value=Claude]'); await page.click('#kick-next');
+  await page.click('#kick-next'); await page.click('#open-brain'); await page.waitForSelector('#kickoff', { state: 'hidden' });
   await page.evaluate(async names => {
     const B = await import('./lib/brain.js');
     await B.changeBrain(b => { for (const title of names) B.capture(b, { type: 'investor', title, text: 'Intro call' }); });

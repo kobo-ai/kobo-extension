@@ -14,13 +14,10 @@
     <div class="library-head"><div id="brand"></div><button id="library-menu" class="ghost" type="button" aria-expanded="false" aria-controls="library">Library</button></div>
     <div id="library">
       <h2 id="company">My Brain</h2>
-      <input id="search" type="search" placeholder="Search notes, deals and sources…" aria-label="Search the brain" autocomplete="off">
+      <input id="search" type="search" placeholder="Search dots, deals and sources…" aria-label="Search the brain" autocomplete="off">
       <ul class="files" id="files" aria-label="Brain pages"></ul>
       <div class="stack side-actions">
-        <div class="row2">
-          <button class="btn primary" id="new-note" type="button">+ New note</button>
-          <button class="btn" id="open-import" type="button">Import</button>
-        </div>
+        <button class="btn" id="open-import" type="button">Import</button>
         <button class="btn" id="claude" type="button">Connect Claude</button>
         <button class="btn" id="drive" type="button" hidden>Google Drive sync</button>
         <p class="muted" id="drive-status" role="status" hidden></p>
@@ -45,7 +42,8 @@
       <section><h3>Brain</h3>
         <button class="settings-item" id="capture-shortcut" type="button">Capture shortcut</button>
         <button class="settings-item" id="share-pages" type="button">Export for ChatGPT or Copilot</button>
-        <button class="settings-item" id="demo" type="button">Example brain</button>
+        <button class="settings-item" id="pause" type="button" aria-pressed="false">Pause motion</button>
+        <button class="settings-item" id="preview-setup" type="button">Preview setup</button>
         <button class="settings-item danger" id="reset" type="button">Start over</button>
       </section>
       <div class="row"><button class="quiet" id="feedback" type="button">Feedback</button><a class="quiet" href="privacy.html" target="_blank" rel="noopener">Privacy</a><span id="edition" class="muted"></span></div>
@@ -58,8 +56,8 @@
         <button type="button" role="tab" data-view="wiki" aria-selected="false">Wiki</button>
         <button type="button" role="tab" data-view="deals" aria-selected="false">Deals</button></span>
         <span class="pill" id="stats">Empty brain</span></span>
-      <span class="ctl" id="tools-brain"><button class="ghost" id="share-branches" type="button">Share</button><label class="layout-label">Layout <select id="layout" class="ghost"><option value="organic">Organic</option><option value="locked">Locked</option></select></label><button class="ghost" id="link-topic" type="button" aria-expanded="false" aria-controls="topic-bar">Link to topic</button><button class="ghost" id="pause" type="button" aria-pressed="false">Pause motion</button></span>
-      <span class="ctl" id="tools-wiki" hidden><button class="ghost" id="edit" type="button">Edit</button><button class="ghost" id="show-in-brain" type="button">Show in brain</button><button class="ghost" id="delete-page" type="button" hidden>Delete page</button></span>
+      <span class="ctl" id="tools-brain"><button class="ghost" id="share-branches" hidden type="button">Share</button><label class="layout-label">Layout <select id="layout" class="ghost"><option value="organic">Organic</option><option value="locked">Locked</option></select></label><button class="ghost" id="link-topic" hidden type="button" aria-expanded="false" aria-controls="topic-bar">Link to topic</button><button class="btn primary" id="new-note" type="button">+ Add dot</button></span>
+      <span class="ctl" id="tools-wiki" hidden><button class="ghost" id="edit" type="button">Edit</button><button class="ghost" id="show-in-brain" type="button">Show in Brain</button><button class="ghost" id="delete-page" type="button" hidden>Delete dot</button></span>
       <form id="topic-bar" hidden>
         <label for="graph-topic">Topic</label><input id="graph-topic" list="graph-topics" maxlength="80" placeholder="Pick or create a topic" autocomplete="off" required><datalist id="graph-topics"></datalist>
         <span id="topic-status" role="status">Select dots.</span>
@@ -73,42 +71,42 @@
     <section id="trust" class="view trustv" hidden aria-label="Import documents"></section>
     <div id="first-run">
       <div class="intro-pane">
-        <div id="intro-brand"></div>
+        <div class="row"><div id="intro-brand"></div><button class="quiet" type="button" id="exit-preview" hidden>Exit preview</button></div>
         <div id="welcome" hidden>
-          <h1>Build your Brain</h1>
-          <p>Keep notes, people and sources connected. Select a dot to see what’s linked.</p>
-          <button class="btn primary" id="start-own" type="button">Create a brain</button>
-          <button class="btn" id="welcome-drive" type="button">Import from Google Drive</button>
-          <button class="btn" id="see-demo" type="button">Explore a sample</button>
-          <div class="row"><button class="quiet" id="start-deal" type="button">Review a deal</button><button class="quiet" id="welcome-branch" type="button">Import .kobo</button><button class="quiet" id="welcome-restore" type="button">Restore backup</button></div>
+          <button class="btn primary" id="start-own" type="button">Create a Brain</button>
         </div>
         <div id="kickoff" hidden>
-          <form id="kick-form">
+          <form id="kick-form" novalidate>
             <p class="eyebrow" id="step-label" aria-live="polite"></p>
             <div class="step-track" aria-hidden="true"><i></i><i></i><i></i></div>
             <section>
               <h1>About you</h1>
-              <div class="field"><label for="k-name">Your name</label><input id="k-name" name="name" type="text" maxlength="80" autocomplete="name"></div>
+              <div class="field"><label for="k-name">Your name</label><input id="k-name" name="name" required type="text" maxlength="80" autocomplete="name"></div>
               <div class="field"><label for="k-company">Company (optional)</label><input id="k-company" name="company" type="text" maxlength="80" autocomplete="organization"></div>
-              <div class="field"><label for="k-what">What do you work on?</label><textarea id="k-what" name="what" maxlength="300"></textarea></div>
-            </section>
-            <section hidden>
-              <h1>Your team</h1>
-              <p class="muted">Working solo? Skip this step.</p>
-              <fieldset class="field"><legend>Departments</legend><div class="choice" id="k-departments"></div></fieldset>
-              <div class="field"><label for="k-people">Teammates</label><input id="k-people" name="people" type="text" placeholder="Separate names with commas" maxlength="400"></div>
+              <div class="field"><label for="k-website">Website (optional)</label><input id="k-website" name="website" type="text" inputmode="url" autocomplete="url" autocapitalize="off" spellcheck="false" maxlength="500" placeholder="example.com"></div>
             </section>
             <section hidden>
               <h1>Your tools</h1>
-              <p class="muted">Adds these tools to your map. Connect accounts separately.</p>
               <fieldset class="field"><legend>AI</legend><div class="choice" id="k-ai"></div></fieldset>
-              <fieldset class="field"><legend>Apps and storage</legend><div class="choice" id="k-tools"></div></fieldset>
+              <fieldset class="field"><legend>Apps</legend><div class="choice" id="k-tools"></div></fieldset>
+              <fieldset class="field"><legend>Storage</legend><div class="choice" id="k-storage"></div></fieldset>
             </section>
+            <section hidden>
+              <h1>Your team</h1>
+              <p class="muted">Optional. You can add people and departments later.</p>
+              <div class="field"><label for="k-people">Teammates</label><input id="k-people" name="people" type="text" placeholder="Separate names with commas" maxlength="400"></div>
+              <fieldset class="field"><legend>Departments</legend><div class="choice" id="k-departments"></div></fieldset>
+            </section>
+            <div class="error" id="setup-error" role="alert" hidden></div>
             <div class="row"><button class="btn" type="button" id="kick-back">Back</button><button class="btn primary" type="submit" id="kick-next">Continue</button></div>
           </form>
+          <div id="setup-ready" hidden>
+            <h1>Your Brain is ready.</h1>
+            <button type="button" class="btn primary" id="open-brain">Open Brain</button>
+          </div>
         </div>
       </div>
-      <div class="intro-visual"><p class="eyebrow" id="preview-label">Example brain</p><div id="preview"></div></div>
+      <div class="intro-visual"><p class="eyebrow" id="preview-label">Example · Studio North</p><div id="preview"></div></div>
     </div>
     <p class="error" id="error" role="alert" hidden></p>
     <p id="notice" role="status" hidden></p>

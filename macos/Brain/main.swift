@@ -302,6 +302,23 @@ final class BrainApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
             switch op {
             case "drivePick": drivePicker.start { reply($0,nil) }
             case "driveCancel": if driveClient == nil { drivePicker.cancel() }; reply(true,nil)
+            case "detectBrowsers":
+                guard !backgroundLaunch else { reply([String](),nil); return }
+                let home = test ? store.workspace.deletingLastPathComponent() : fm.homeDirectoryForCurrentUser
+                let id = pairing.registeredID
+                DispatchQueue.global(qos:.userInitiated).async {
+                    let names = BrowserDiscovery.detect(home:home,registeredID:id)
+                    DispatchQueue.main.async { reply(names,nil) }
+                }
+            case "openBrowser":
+                let name = try field("browser")
+                guard !test, !backgroundLaunch, pairing.waiting,
+                      let browser = BrowserDiscovery.browsers.first(where:{ $0.name == name }),
+                      let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier:browser.bundle)
+                else { throw Problem("Open KOBO in your browser and choose Connect Mac.") }
+                NSWorkspace.shared.openApplication(at:url,configuration:.init()) { app,_ in
+                    reply(app != nil,nil)
+                }
             case "pairStart":
                 pairingBrowser = nil
                 try pairing.start()
@@ -320,7 +337,7 @@ final class BrainApp: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScrip
                 let autoChecks = test
                 #endif
                 reply(["json":json,"revision":store.revision(json),"version":appVersion,"shortcut":shortcut != nil,
-                       "connector":store.connector.path,"test":autoChecks,"registered":pairing.registered],nil)
+                       "connector":store.connector.path,"test":autoChecks,"registered":pairing.registeredID != nil],nil)
             case "commit":
                 let version = try store.commit(field("json"),expected:field("revision"),archive:field("archive"))
                 reply(version,nil)

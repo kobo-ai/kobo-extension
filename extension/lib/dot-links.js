@@ -70,7 +70,7 @@ export function connectDots(brain, index, path, targets, nest = false) {
     if (!map.paths.has(target) || target === path) throw new Error('A dot changed. Reopen the list.');
     if (nest) {
       for (let p = path; p; p = map.parents.get(p)) {
-        if (p === target) throw new Error('A parent cannot go under its own child. Use a regular link instead.');
+        if (p === target) throw new Error('That would create a loop. Link the dots instead.');
       }
       branches.set(target, path);
     }

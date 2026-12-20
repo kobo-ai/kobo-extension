@@ -43,11 +43,11 @@ export function confirmPageRemoval(overlay, brain, paths, group, remove) {
   const submit = el('button', { type: 'button', class: 'btn remove-pages' });
   function update() {
     submit.disabled = selected.size === 0;
-    submit.textContent = group ? 'Delete ' + selected.size + (selected.size === 1 ? ' page' : ' pages') : 'Delete page';
+    submit.textContent = group ? 'Delete ' + selected.size + (selected.size === 1 ? ' page' : ' pages') : 'Delete dot';
   }
   update();
   const close = sheet(overlay, { modal: true, title: group ? group.name : 'Delete “' + titleOf(brain, paths[0]) + '”?',
-    intro: group ? 'Choose the pages to delete from your Brain. The original files stay on disk.' : 'This removes the page and its links from your Brain.',
+    intro: group ? 'Choose the pages to delete from your Brain. The original files stay on disk.' : 'This removes the dot and its connections from your Brain.',
     body: group ? [choices, error] : [error], actions: [{ label: 'Cancel', run: shut => shut() }] });
   overlay.querySelector('.sheet .row').append(submit);
   submit.onclick = async () => {

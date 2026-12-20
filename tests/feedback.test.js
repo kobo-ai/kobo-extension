@@ -42,7 +42,8 @@ async function run() {
     const page = await ctx.newPage();
     await page.goto(base + '/brain.html');
     await page.click('#new-note');
-    assert.equal(await page.locator('#n-type option[value="folder:customer-calls"]').count(), 1);
+    assert.equal(await page.locator('#n-type').count(), 0);
+    assert.equal(await page.locator('#sheet input, #sheet textarea').count(), 2);
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
 
     // A clean archive still needs explicit consent before replacing the current notes.

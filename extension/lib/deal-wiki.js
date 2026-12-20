@@ -1,7 +1,7 @@
 import { dotMap } from './dot-links.js';
-import { slug, sourceURL, trust, stats, topicPages, titleOf } from './brain.js';
+import { slug, sourceURL, trust, topicPages, titleOf } from './brain.js';
 import { stages } from './deals.js';
-import { el, summary } from './ui.js';
+import { el } from './ui.js';
 
 export function dealPath(deal) {
   return '@deals/' + deal.id + '/' + slug(deal.name) + '.md';
@@ -43,11 +43,10 @@ export function drawBrainGraph(graph, brain, index, highlight) {
 }
 
 export function graphSummary(brain, index) {
-  const counts = stats(brain);
-
-  counts.links = dotMap(brain, index).edges.length - index.edges.length;
-  if (!index.deals) return summary(counts);
-  const items = [[counts.files, 'file'], [index.deals, 'deal'], [index.sources, 'source'], [counts.links + index.edges.length, 'link']];
+  const { paths, edges } = dotMap(brain, index);
+  if (!paths.size) return 'Empty Brain';
+  const connections = edges.filter(([a,b]) => paths.has(a) && paths.has(b)).length;
+  const items = [[paths.size, 'dot'], [connections, 'connection'], [index.deals, 'deal']];
 
   return items.flatMap(([n, word]) => n ? [n + ' ' + word + (n === 1 ? '' : 's')] : []).join(' · ');
 }

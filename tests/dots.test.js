@@ -33,13 +33,13 @@ async function run() {
     await page.selectOption('#layout','locked');
     await button('Open company.md').click();
     for (const [i, title] of ['Website','Pricing','Enterprise'].entries()) {
-      await button('+ Add child').click();
+      await button('+ Add dot').click();
       await page.fill('#n-title', title);
-      await button('Scan and save').click();
+      await button('Save').click();
       await page.locator('.inspector h2').getByText(title, { exact: true }).waitFor();
       assert.equal(await page.locator('#graph .node.is-selected').getAttribute('data-depth'), String(i+2));
     }
-    await button('Link existing').click();
+    await button('Link dots').click();
     await check('Sam');
     await check('Acorn');
     await check('Launch');
@@ -54,11 +54,11 @@ async function run() {
     await page.screenshot({path:'/tmp/kobo-dots-preview.png'});
     await page.locator('.point-row').filter({ hasText: 'S1 · The new homepage' }).click();
     await page.locator('.inspector h2').getByText('S1 · The new homepage').waitFor();
-    await button('Link existing').click();
+    await button('Link dots').click();
     await check('Marketing');
     await button('Link 1 dot').click();
     await page.locator('.point-row').filter({ hasText: 'Enterprise' }).click();
-    await button('Link existing').click();
+    await button('Link dots').click();
     await check('Move selected dots under Enterprise');
     assert.equal(await page.getByRole('checkbox', { name: 'North', exact: true }).count(),0);
     await check('Sales');
@@ -89,7 +89,7 @@ async function run() {
       const map = dotMap(brain,index);
       const cycle = (() => {
         try { connectDots(brain,index,'notes/enterprise.md',['company.md'],true); return false; }
-        catch (err) { return err.message.includes('own child'); }
+        catch (err) { return err.message.includes('create a loop'); }
       })();
       const last = 'people/sam.md';
       const depth = 140;

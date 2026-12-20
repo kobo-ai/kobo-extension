@@ -9,7 +9,6 @@ import snapshot from '../../extension/assets/snapshot-template.mcpb';
 
 export const native = (op, payload = {}) => window.webkit.messageHandlers.kobo.postMessage({op, ...payload});
 export const env = await native('read');
-if (!localStorage.getItem('kobo.layout')) localStorage.setItem('kobo.layout','locked');
 window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 let state = JSON.parse(env.json);
 let revision = env.revision;

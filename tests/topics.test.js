@@ -49,10 +49,12 @@ async function run() {
     await graph.getByText('2 selected').waitFor();
     await dot('Cancel').click();
     assert.doesNotMatch((await stored())['topics/ai.md'].text, /tibbir/);
-    await dot('Link to topic').click();
+    assert.ok(await graph.locator('#link-topic').isHidden());
+    await graph.evaluate(() => { location.hash = 'brain?link=topics%2Fai.md'; });
+    await graph.locator('#topic-bar').waitFor();
     await dot('Select notes/tibbir-research.md').click();
     await dot('Select notes/tibbir-product.md').press('Enter');
-    await dot('Link dots').click();
+    await graph.click('#save-links');
     await graph.locator('#topic-bar').waitFor({ state: 'hidden' });
     await graph.reload();
     await graph.locator('.node.is-selected[data-kind=topic]').waitFor();

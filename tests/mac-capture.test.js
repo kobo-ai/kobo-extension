@@ -27,7 +27,7 @@ async function run() {
     fs.writeFileSync(driveSource,fs.readFileSync(source+'/Drive.swift','utf8').replace(
       'func start(_ callback:@escaping(Object)->Void) {',
       'func start(_ callback:@escaping(Object)->Void) { callback(["files":[["id":"fixture","name":"Travel budget","body":"Sample text"]]]) }; func unused(_ callback:@escaping(Object)->Void) {'));
-    execFileSync('xcrun',['swiftc','-D','CAPTURE_TEST','main.swift','Store.swift','Checks.swift','IPC.swift','Server.swift',pairSource,driveSource,'-o',bin+'/KOBOBrain'],{cwd:source});
+    execFileSync('xcrun',['swiftc','-D','CAPTURE_TEST','main.swift','Store.swift','Checks.swift','IPC.swift','Server.swift','BrowserDiscovery.swift',pairSource,driveSource,'-o',bin+'/KOBOBrain'],{cwd:source});
     execFileSync('codesign',['--force','--sign','-',app]);
     child = spawn(bin+'/KOBOBrain',['--self-test',pairing?'--pair':'--capture'],{stdio:['pipe','pipe','inherit']});
     const lines = readline.createInterface({input:child.stdout})[Symbol.asyncIterator]();
@@ -60,7 +60,9 @@ async function run() {
       p.on('pageerror',console.error);
       p.on('console',m=>{ if (m.type()==='error') console.error(m.text()); });
       await p.goto(base+'brain.html');
-      await p.locator('#welcome:visible').getByText('Connect Mac',{exact:true}).waitFor();
+      await p.click('#existing-brain');
+      await p.locator('#sheet').getByText('Connect Mac',{exact:true}).waitFor();
+      await p.keyboard.press('Escape');
       const original = await p.evaluate(async()=>{
         const B=await import('./lib/brain.js'),D=await import('./lib/deals.js');
         const brain=B.createProfile({company:'Test Studio'});
@@ -133,7 +135,8 @@ async function run() {
     await brain.goto(base+'brain.html#brain');
     await brain.locator('#mac-label:visible').waitFor();
     await brain.locator('#welcome:visible').waitFor();
-    await brain.click('#welcome-drive');
+    await brain.evaluate(() => { location.hash = 'import'; });
+    await brain.click('#import-drive');
     await brain.getByRole('button',{name:'Add 1 file to Brain'}).waitFor();
     assert.equal(await brain.locator('.drive-review select').inputValue(),'+Finance');
     await brain.getByRole('button',{name:'Cancel',exact:true}).click();
@@ -182,6 +185,7 @@ async function run() {
     await panel.getByLabel('Find dots').press('Enter');
     await save();
     await brain.bringToFront();
+    await brain.click('.seg [data-view=brain]');
     await brain.locator('[aria-label="Open notes/test-article.md"]').waitFor();
     const stored = read()['kobo.brain'];
     assert.match(stored.files['notes/test-article.md'].text,/final sentence/);
@@ -190,7 +194,7 @@ async function run() {
     await brain.click('#new-note');
     await brain.fill('#n-title','From the browser');
     await brain.fill('#n-text','This should be on the Mac.');
-    await brain.getByRole('button',{name:'Scan and save'}).click();
+    await brain.getByRole('button',{name:'Save'}).click();
     await brain.locator('[aria-label="Open notes/from-the-browser.md"]').waitFor();
     assert.match(read()['kobo.brain'].files['notes/from-the-browser.md'].text,/This should be on the Mac/);
     const id = await brain.evaluate(async()=>{

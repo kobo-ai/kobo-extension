@@ -25,14 +25,16 @@ async function run() {
     await page.click('#start-own');
     await page.fill('#k-name', 'Lena');
     await page.fill('#k-company', 'Studio North');
-    await page.fill('#k-what', 'We back early teams building tools for the energy transition.');
+    await page.fill('#k-website', 'studionorth.example');
+    await page.click('#kick-next');
+    for (const value of ['Claude', 'ChatGPT', 'Google Drive', 'Notion', 'Slack']) await page.check('#kick-form input[value="' + value + '"]');
     await page.click('#kick-next');
     await page.fill('#k-people', 'Mika, Jo, Alex');
     for (const value of ['Product', 'Engineering', 'Finance', 'Marketing']) await page.check('[name=departments][value=' + value + ']');
-    await page.click('#kick-next');
-    for (const value of ['Claude', 'ChatGPT', 'Google Drive', 'Notion', 'Slack']) await page.check('#kick-form input[value="' + value + '"]');
     await shot('02-setup');
     await page.click('#kick-next');
+    await page.click('#open-brain');
+    await page.selectOption('#layout','locked');
     await page.locator('#graph .node[aria-label="Open people.md"]').waitFor();
     await page.evaluate(async () => {
       const B = await import('./lib/brain.js');
@@ -42,7 +44,7 @@ async function run() {
       });
     });
     await page.locator('#graph .node[aria-label="Open people.md"]').click();
-    await page.locator('.inspector').getByText(/Our team works/).waitFor();
+    await page.locator('.inspector h2').getByText('People').waitFor();
     await shot('01-brain');
     await page.locator('#files .point-row').filter({ hasText: 'Mika' }).click();
     await page.getByRole('button', { name: 'Open in Wiki' }).click();

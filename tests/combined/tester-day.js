@@ -22,8 +22,8 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
   const brain = await ctx.newPage(); brain.on('pageerror', (e) => errors.push('brain: ' + e.message));
   await brain.goto(`chrome-extension://${id}/brain.html`); await brain.click('#start-own'); await brain.fill('#k-company', 'Harbor Seed'); await brain.fill('#k-name', 'Anna Weiss');
 
-  await brain.click('#kick-next'); await brain.click('#kick-next'); await brain.check('input[name=ai][value=Claude]');
-  await brain.click('#kick-next'); await brain.waitForSelector('#kickoff', { state: 'hidden' });
+  await brain.click('#kick-next'); await brain.check('input[name=ai][value=Claude]'); await brain.click('#kick-next');
+  await brain.click('#kick-next'); await brain.click('#open-brain'); await brain.waitForSelector('#kickoff', { state: 'hidden' });
   await brain.evaluate(async names => {
     const B = await import('./lib/brain.js');
     await B.changeBrain(b => { for (const title of names) B.capture(b, { type: 'investor', title, text: 'Intro call' }); });
@@ -68,7 +68,7 @@ let failed = 0; const ok = (n, c, x = '') => { console.log((c ? 'PASS ' : 'FAIL 
   const t3 = Date.now(); await brain.fill('#search', 'Kora'); await brain.waitForSelector('#files .file-row.col'); ok('search over 200 files is instant', Date.now() - t3 < 800, `${Date.now() - t3} ms`); await brain.fill('#search', '');
   await brain.screenshot({ path: path.join(__dirname, '..', 'out-day-200.png') });
   await brain.click('#new-note'); ok('new note still opens at the limit (saving will say the brain is full)', await brain.locator('#n-text').isVisible());
-  await brain.fill('#n-text', 'One more.'); await brain.locator('#sheet .btn.primary').click(); await brain.waitForSelector('.scan-card'); await brain.click('.scan-card').catch(() => {}); await brain.waitForSelector('#error:not([hidden])', { timeout: 6000 });
+  await brain.fill('#n-title', 'One more'); await brain.fill('#n-text', 'One more.'); await brain.locator('#sheet .btn.primary').click(); await brain.waitForSelector('.scan-card'); await brain.click('.scan-card').catch(() => {}); await brain.waitForSelector('#error:not([hidden])', { timeout: 6000 });
   ok('full brain: message tells the user what to do', /200 files/.test(await brain.textContent('#error')), await brain.textContent('#error'));
   await brain.click('#settings');
   const [dl] = await Promise.all([brain.waitForEvent('download'), brain.click('#export')]); const zip = path.join(copy, 'big.zip'); await dl.saveAs(zip);

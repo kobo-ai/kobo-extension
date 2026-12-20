@@ -55,7 +55,6 @@ export function setupMacCapture() {
   const button = $('mac-toggle');
   const status = $('mac-status');
   const check = make('button','Check connection','quiet');
-  const welcome = make('button','Connect Mac','btn');
   const quick = make('button','Connect Mac','quiet');
   const dialog = make('dialog','','sheet kobo-pair');
   const title = make('h2','');
@@ -72,7 +71,6 @@ export function setupMacCapture() {
   dialog.append(title,intro,code,summary,actions);
   document.body.append(dialog);
   $('mac-section').append(check);
-  $('welcome').insertBefore(welcome,$('see-demo'));
   $('mac-label').after(quick);
   let connected, controller, committing = false;
   async function render() {
@@ -80,10 +78,9 @@ export function setupMacCapture() {
     $('mac-section').hidden = false;
     $('mac-label').hidden = check.hidden = !connected;
     quick.hidden = connected;
-    welcome.textContent = connected ? 'Open Mac app' : 'Connect Mac';
     button.textContent = connected ? 'Disconnect Mac' : 'Connect Mac';
     status.textContent = connected ? 'You’re using the Mac Brain. Disconnect to return to your browser copy.'
-      : 'Open KOBO Brain on your Mac and choose Connect browser.';
+      : 'On your Mac, choose Connect browser or “Already using KOBO in your browser?”';
     button.disabled = false;
   }
   function show(heading,message,action,run) {
@@ -146,7 +143,7 @@ export function setupMacCapture() {
       let mac;
       try { mac = await macRequest({op:'catalog'}); }
       catch {
-        throw Error(paired ? 'Open the installed Mac app and try again.' : 'In KOBO Brain on your Mac, choose Connect browser, then try again here.');
+        throw Error(paired ? 'Open the installed Mac app and try again.' : 'In KOBO on your Mac, open Settings → Connect browser and try again.');
       }
       if (!mac.sharedWorkspace) throw Error('Update the KOBO Mac app and try again.');
       if (signal.aborted) return;
@@ -177,7 +174,6 @@ export function setupMacCapture() {
     } catch (e) { if (!signal.aborted) fail(e); }
   }
   check.onclick = quick.onclick = () => { cancel.hidden = false; begin(); };
-  welcome.onclick = () => connected ? macRequest({op:'open'}).catch(e=>{status.textContent=e.message;}) : quick.click();
   button.onclick = async () => {
     if (!connected) return quick.click();
     try { await disconnectMac(); }

@@ -70,7 +70,7 @@ async function run() {
     const worker = context.serviceWorkers()[0] || await context.waitForEvent('serviceworker');
     const page = await context.newPage();
     await page.goto(new URL('brain.html', worker.url()).href);
-    await page.getByRole('button', { name: 'Explore a sample' }).click();
+    await page.evaluate(async () => { const B = await import('./lib/brain.js'); await B.save(B.demo()); });
     await page.waitForSelector('#graph .node');
     const state = () => worker.evaluate(async () => (await chrome.storage.local.get('kobo.drive'))['kobo.drive']);
     const remote = () => worker.evaluate(() => driveTest);

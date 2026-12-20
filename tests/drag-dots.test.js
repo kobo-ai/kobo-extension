@@ -100,7 +100,9 @@ async function run() {
     await page.locator('.branch-parent').filter({hasText:'↑ Sites'}).waitFor();
     await page.selectOption('#layout','organic');
     assert.equal(await dot(web).getAttribute('data-member'),web);
-    await page.click('#link-topic');
+    assert.ok(await page.locator('#link-topic').isHidden());
+    await page.evaluate(() => { location.hash = 'brain?link=topics%2Fsites.md'; });
+    await page.locator('#topic-bar').waitFor();
     await dot(sam).locator('.dot').click();
     assert.equal(await dot(sam).getAttribute('aria-pressed'),'true');
     assert.deepEqual(errors,[]);

@@ -13,7 +13,7 @@ KOBO Now LLC licenses this beta for personal and internal business evaluation. P
 
 1. Download **kobo-extension.zip** from the newest [KOBO Brain beta release](https://github.com/kobo-ai/kobo-extension/releases).
 2. Unzip it somewhere permanent. In Chrome, open `chrome://extensions`, enable **Developer mode**, click **Load unpacked**, and choose the extracted folder containing `manifest.json`. From a source checkout, choose `extension/`.
-3. Pin **KOBO Brain** and open it. Create a brain or explore the example company.
+3. Pin **KOBO Brain** and open it. Create a Brain or connect your existing one.
 
 For help installing, updating, moving to a new browser, restoring a backup or uninstalling, paste the [KOBO setup prompt](docs/claude-setup-prompt.txt) into Claude.
 
@@ -21,11 +21,11 @@ For help installing, updating, moving to a new browser, restoring a backup or un
 
 ## Set up your Brain
 
-Preview an example, then create your own Brain in three steps. Add your name or company, choose departments and teammates, then pick the tools you use. Each choice adds a linked page. Picking a tool adds it to the map without connecting an account.
+Choose **Create a Brain**. Add your name, company and website, choose AI tools, apps and storage, then add your team if you like. Each answer adds a dot. Choosing a tool leaves your accounts disconnected. The welcome example is only a preview. **Settings → Preview setup** lets you try the flow without changing your workspace.
 
 Drag a dot onto another dot to move the whole branch. Release when you see **Move under**. Drop on the center Brain to move back to the top level. Press **Esc** to cancel or choose **Undo** after dropping. This works in both layouts and keeps your other links intact.
 
-Select a dot and choose **+ Add child** to build a branch like Company → Website → Pricing. Repeat at any level. **Link existing** connects several dots at once, including topics, deals, and sources. Check **Move selected dots under…** to make them children without losing other links. The full backup ZIP preserves the map. A plain Markdown export only carries links written in the pages. **People → Add teammate** creates a linked profile. **Open in Wiki** opens the full page. New Brains start in **Locked** layout. Choose **Organic** for a moving map with draggable dots.
+Select a dot and choose **+ Add dot** to build a branch like Company → Website → Pricing. Repeat at any level. **Link dots** connects several dots at once, including topics, deals, and sources. Check **Move selected dots under…** to make them children without losing other links. The full backup ZIP preserves the map. A plain Markdown export only carries links written in the pages. **People → + Add dot** creates a linked profile. Use **Open in Wiki** to read or edit a dot, then **Show in Brain** to return. New Brains start in **Organic** layout. Choose **Settings → Pause motion** to stop movement.
 
 [See the Brain](store/screenshots/01-brain.png) · [Setup](store/screenshots/02-setup.png) · [Wiki](store/screenshots/03-wiki.png) · [Pipeline](store/screenshots/04-pipeline.png) · [Deal](store/screenshots/05-deal.png)
 
@@ -35,11 +35,11 @@ In KOBO, choose **Settings → Capture shortcut → Set shortcut** to assign a k
 
 Select text on a web page, right-click, and choose **Save to KOBO brain**. Clean passages open for editing immediately. Once saved, **Open Brain** takes you to the new dot. If KOBO flags anything, review the findings before saving. Web captures include a clickable HTTP or HTTPS source address with the page path, query, and fragment. This address also travels with the Markdown export. Consider the contents of source links before sharing your notes.
 
-**Save under** sets where the new dot appears. KOBO suggests a matching person or company when the page title is clear. Search for another dot or choose **Brain** for the top level. Use **Also link to** to connect more dots without moving the capture. Earlier captures stay in place.
+**Save under** sets where the new dot appears. KOBO suggests a matching person or company when the page title is clear. Search for another dot or choose **Brain** for the top level. Use **Related dots** to connect more dots without moving the capture. Earlier captures stay in place.
 
-To group passages by subject, enter or pick a **Topic** when saving to the company brain. After saving, choose **Link more dots**, select existing note dots, and click **Link dots**. You can also start from **Brain → Link to topic**. Topics are Markdown pages under `topics/` and travel with a brain export.
+To group passages by subject, enter or pick a **Topic** when saving to the company brain. After saving, choose **Link more dots**, select existing note dots, and click **Link dots**. Topics are Markdown pages under `topics/` and travel with a brain export.
 
-In the capture panel, use **Type → New folder…** to create a category such as Customers. That folder becomes available for later captures and typed notes. Brains with an existing investors folder continue to show Investor.
+In the capture panel, use **Type → New folder…** to create a category such as Customers. That folder becomes available for later captures. Brains with an existing investors folder continue to show Investor.
 
 Chrome keeps the brain and its scan history in the extension’s local storage for this profile. Capturing a selection uses a temporary active-tab grant. The Chrome extension has no backend or account. A pending selection is staged locally during review. Cancelling or discarding it removes that selection without adding an entry to the scan history. Completed scans can include excerpts in their local history.
 
@@ -59,7 +59,7 @@ Use **Connect Claude** in the sidebar to share the Brain and your deals with Cla
 
 ## Import from Google Drive
 
-In the [Mac app](macos/Brain/README.md#connect-dia) or a connected Dia window, choose **Import from Google Drive** on the welcome screen or under **Import**. Sign in with an invited Google test account, select individual documents and return to KOBO. Review the suggested branches, change any that look wrong and select **Add to Brain**. Each copy links to the original. Repeat imports skip files already in your Brain.
+In the [Mac app](macos/Brain/README.md#connect-dia) or a connected Dia window, choose **Import → Import from Google Drive**. Sign in with an invited Google test account, select individual documents and return to KOBO. Review the suggested branches, change any that look wrong and select **Add to Brain**. Each copy links to the original. Repeat imports skip files already in your Brain.
 
 This beta supports up to 25 files per import. It reads Google Docs, Word, text PDFs, Slides, the first sheet of a spreadsheet, CSV, text and Markdown. [Limits and setup](macos/Brain/README.md#import-from-google-drive). The standalone browser extension can group documents you download yourself. Drive import never changes the originals or syncs later edits.
 
@@ -71,13 +71,13 @@ Edit in Chrome. The next sync replaces the document contents, including edits ma
 
 ## Share branches
 
-In **Brain → Share**, choose dots or open a saved draft. Review each highlight, excerpt and source, then choose **Export .kobo**. You can leave out branches, individual dots or your byline. Choose **Preview import** to check the selection before downloading. **Social card** saves a separate PNG. The file contains the selected draft content, branch labels and links between included dots. Anyone with the file can read it. Local drafts stay in this browser and are separate from workspace backups.
+Branch sharing is hidden in this beta. Existing drafts stay on your device.
 
 To receive a file, choose **Import → Import .kobo** or drop the file on the Brain. Expand a title to review its contents. Choose **Add to Brain** to add the checked dots as notes. KOBO scans the file, keeps your existing notes and deals, and skips unchanged dots from earlier imports. The byline is supplied by the sender. Imported notes follow your existing Brain sync settings.
 
 ## Backup and restore
 
-Choose **Settings → Export backup** to download `kobo-backup.zip`. It includes your Brain pages and topics, pipeline stages, deal fields, saved source text, URLs and follow-up questions. **Settings → Restore backup** restores them together. A fresh install also offers **Restore backup** on the welcome screen. KOBO scans imported text and asks before replacing an existing workspace. Older Markdown ZIPs replace only the Brain pages and preserve your deals. Browser settings, connection permissions and the scan log stay in the profile.
+Choose **Settings → Export backup** to download `kobo-backup.zip`. It includes your Brain pages and topics, pipeline stages, deal fields, saved source text, URLs and follow-up questions. **Settings → Restore backup** restores them together. On a fresh browser install, choose **Already using KOBO? → Restore backup**. On Mac, use **File → Open Branch or Backup…**. KOBO scans imported text and asks before replacing an existing workspace. Older Markdown ZIPs replace only the Brain pages and preserve your deals. Browser settings, connection permissions and the scan log stay in the profile.
 
 ## Connect Claude Desktop
 
@@ -100,7 +100,7 @@ For editable Markdown files, choose **Settings → Export backup** in Chrome and
 
 Drop TXT, Markdown, HTML or DOCX files into Brain, or choose **Import → Choose files** or **Choose folder**. KOBO checks readable files before you add them. It skips common system files and lists unreadable or unsupported items separately. If your browser blocks a folder, select a subfolder or individual files. Download cloud-only files to your device first. **Import → Scan history and checks** includes the full Brain scan.
 
-To delete one Brain page, open its dot and choose **Delete**. To remove pages from a folder import, open **Import → Scanned folders → Review pages**, check the files, and confirm. KOBO removes its copies and their Brain links. Your original files stay on disk. Pages from older imports appear under **Earlier folder scans** when the original folder name is unavailable.
+To delete one Brain page, open its dot and choose **Delete dot**. To remove pages from a folder import, open **Import → Scanned folders → Review pages**, check the files, and confirm. KOBO removes its copies and their Brain links. Your original files stay on disk. Pages from older imports appear under **Earlier folder scans** when the original folder name is unavailable.
 
 ## Scanner coverage
 
@@ -108,10 +108,10 @@ KOBO checks rendered selections, text, HTML, and Word documents for specific for
 
 ## Mac beta
 
-[KOBO Brain for Mac](macos/Brain/README.md) runs Brain, Wiki, Deals and sharing on Apple silicon with macOS 15 or later. This beta is not notarized. The Mac app keeps the ten most recent workspace backups.
+[KOBO Brain for Mac](macos/Brain/README.md) runs Brain, Wiki and Deals on Apple silicon with macOS 15 or later. This beta is not notarized. The Mac app keeps the ten most recent workspace backups.
 
-1. Download **KOBO-Brain-0.5.0-arm64.dmg** and **kobo-extension.zip** from the [same release](https://github.com/kobo-ai/kobo-extension/releases/tag/v0.14.0). [Install or update the extension](#install-in-chrome) in Dia. Quit any running copy of KOBO Brain, drag the app into Applications and open it there.
-2. On the Mac welcome screen or in **Settings**, choose **Connect browser**. In Dia, open KOBO and choose **Connect Mac**.
+1. Download the **KOBO Brain DMG** and **kobo-extension.zip** from the [same release](https://github.com/kobo-ai/kobo-extension/releases/latest). [Install or update the extension](#install-in-chrome) in Dia. Quit any running copy of KOBO Brain, drag the app into Applications and open it there.
+2. On Mac, choose **Connect browser** if KOBO finds your browser data. Otherwise choose **Already using KOBO in your browser?** or **Settings → Connect browser**. In Dia, choose **Connect Mac** under **Already using KOBO?** or **Settings**.
 3. If both codes match, choose **Allow connection** on your Mac. To bring your browser Brain to an empty Mac, choose **Copy and connect** in Dia.
 
 Already connected? Keep working, or [check the connection](macos/Brain/README.md#connect-dia). If both workspaces contain data, **Use Mac Brain** switches Dia to the Mac workspace. Disconnecting returns you to your original browser copy. The two copies stay separate.

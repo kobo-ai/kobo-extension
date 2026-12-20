@@ -18,12 +18,16 @@ final class BrowserPairing {
         self.emit = emit
     }
 
-    var registered: Bool {
+    var registeredID: String? {
         guard let data = try? Data(contentsOf:manifest),
               let info = try? JSONSerialization.jsonObject(with:data) as? [String:Any],
-              let origins = info["allowed_origins"] as? [String], !origins.isEmpty else { return false }
-        return info["path"] as? String == host.path
+              info["name"] as? String == "com.kobonow.brain", info["path"] as? String == host.path,
+              let origins = info["allowed_origins"] as? [String], origins.count == 1,
+              origins[0].range(of:"^chrome-extension://[a-p]{32}/$",options:.regularExpression) != nil else { return nil }
+        return String(origins[0].dropFirst("chrome-extension://".count).dropLast())
     }
+
+    var waiting: Bool { listener != nil && pending == nil }
 
     func start() throws {
         stop()

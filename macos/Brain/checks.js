@@ -12,9 +12,45 @@ export async function runChecks(action) {
   const decode = s => Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer;
   if (await ask('phase') === 0) {
     check(!document.querySelector('#welcome').hidden, 'First launch');
+    const get = id => document.getElementById(id);
+    const waitFor = async predicate => {
+      for (let i=0; i<100 && !predicate(); i++) await new Promise(resolve=>setTimeout(resolve,30));
+      check(predicate(), 'Setup did not finish');
+    };
+    check(get('welcome').querySelectorAll('button').length === 2 && !get('see-demo') && get('pair-browser'), 'Welcome actions');
+    check(!Object.keys((await load()).files).length, 'Sample must stay in the preview');
+    check(get('start-own').classList.contains('primary') && get('browser-hint').hidden, 'Manual fallback');
+    await ask('discovery');
+    get('start-own').click();
+    get('kick-back').click();
+    await waitFor(() => get('pair-browser').classList.contains('primary'));
+    check(get('browser-hint').textContent === 'Found KOBO data in Dia and Chrome.' &&
+      get('welcome').querySelector('button') === get('pair-browser') && !get('start-own').hidden, 'Browser offer');
+    check(!document.querySelector('.kobo-pair').open && !(await native('read')).registered, 'Discovery cannot pair');
+    get('start-own').click();
+    get('k-name').value = 'Kai';
+    get('k-company').value = 'Test Studio';
+    get('k-website').value = 'example.org';
+    get('kick-next').click();
+    get('other-ai').value = 'Local model';
+    get('kick-next').click();
+    get('other-departments').value = 'Design';
+    get('kick-next').click();
+    await waitFor(() => !get('setup-ready').hidden);
+    get('open-brain').click();
+    const profile = await load();
+    check(profile.files['company/website.md']?.text.includes('https://example.org/') &&
+      profile.files['departments/design.md'] && profile.files['ai/local-model.md'] &&
+      get('layout').value === 'organic', 'Personalized Brain');
+    get('settings').click();
+    get('preview-setup').click();
+    get('exit-preview').click();
+    check(JSON.stringify(await load()) === JSON.stringify(profile), 'Preview must not change workspace');
+    get('open-import').click();
+    await waitFor(() => !!get('import-drive'));
     const original = koboMac.pickDrive;
     koboMac.pickDrive = async () => ({files:[{id:'sample-doc',name:'Budget',body:'Test document'}]});
-    document.querySelector('#welcome-drive').click();
+    get('import-drive').click();
     await new Promise(resolve=>setTimeout(resolve,80));
     check(document.querySelector('.drive-review select')?.value === '+Finance','Drive branch preview');
     document.querySelector('#sheet dialog button.primary').click();

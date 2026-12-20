@@ -84,7 +84,7 @@ export function chooseCaptureDots(overlay, items, parent, links, apply) {
     else first?.focus();
   };
   filter();
-  const close = sheet(overlay, { modal: true, title: multiple ? 'Also link to' : 'Save under',
+  const close = sheet(overlay, { modal: true, title: multiple ? 'Link dots' : 'Save under',
     body: [el('label', { class: 'field' }, 'Find dots', search), list, empty],
     actions: [...(multiple ? [{ label: 'Done', primary: true, run: shut => { shut(); apply([...chosen]); } }] : []),
       { label: 'Cancel', run: shut => shut() }] });

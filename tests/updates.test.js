@@ -21,7 +21,7 @@ async function run() {
     const url = new URL('/brain.html', sw.url()).href;
     const page = await ctx.newPage();
     await page.goto(url);
-    await page.getByRole('button', { name: 'Explore a sample' }).click();
+    await page.evaluate(async () => { const B = await import('./lib/brain.js'); await B.save(B.demo()); });
     await page.locator('#graph .node').first().waitFor();
     const snapshot = () => chrome.storage.local.get('kobo.brain').then(data => data['kobo.brain']);
     const brain = await sw.evaluate(snapshot);

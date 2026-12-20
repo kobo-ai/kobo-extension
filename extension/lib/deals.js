@@ -122,8 +122,7 @@ export function putDealNote(deals, id, input, keepWording = false) {
   const title = clean(input.title, keepWording);
   const text = clean(input.text, keepWording);
   const address = (input.url || '').trim();
-  const bareDomain = /^(?:[\p{L}\p{N}-]+\.)+[\p{L}\p{N}-]+(?::\d+)?(?:[/?#]|$)/u.test(address);
-  const url = sourceURL(bareDomain ? 'https://' + address : address);
+  const url = sourceURL(address);
 
   if (!title || !text) throw new Error('Add a source name and a note with visible text.');
 

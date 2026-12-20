@@ -19,7 +19,7 @@ import * as T from './lib/trust.js';
 import * as F from './lib/folder.js';
 import { Graph } from './lib/graph.js';
 import { wordmark } from './lib/mark.js';
-import { categoryPicker, el, renderFile, download, when, sheet } from './lib/ui.js';
+import { el, renderFile, when, sheet } from './lib/ui.js';
 import { playScan, settle, findingList } from './lib/scanview.js';
 
 // Where "Feedback" sends the user's own e-mail. The extension itself sends nothing.
@@ -105,7 +105,7 @@ function sidebar() {
   const query = $('search').value.trim().toLowerCase();
   if (!query && (view === 'brain' || view === 'import')) {
     brainSidebar(list, brain, dealGraph, open, {
-      select: showOnGraph, open: openWiki, add: newNote, edit: editPoint, remove: reviewRemoval, link: linkPoint,
+      select: showOnGraph, open: openWiki, remove: reviewRemoval, link: linkPoint,
       editSource: dealReview.editSource, removeSource: dealReview.removeSource,
     });
     return;
@@ -172,7 +172,6 @@ function draw({ highlight = open } = {}) {
   $('share-pages').disabled = empty;
   $('export').disabled = empty && !dealGraph.deals;
   $('new-note').disabled = empty && !dealGraph.deals;
-  $('new-note').textContent = empty && dealGraph.deals ? 'Create a brain' : '+ New note';
   if (view === 'wiki') renderWiki();
   if (view === 'import') renderImport();
 }
@@ -199,7 +198,7 @@ function renderWiki() {
   $('tools-wiki').hidden = view !== 'wiki' || !file;
   $('delete-page').hidden = !file || open === 'README.md' || editing;
   $('edit').textContent = editing ? 'Cancel edit' : 'Edit';
-  if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Open a library item or a Brain node.' }))); return; }
+  if (!file) { host.replaceChildren(el('div', { class: 'wiki-in' }, el('h2', { text: 'Pick a page' }), el('p', { class: 'muted', text: 'Choose a dot in the Brain or a page in the library.' }))); return; }
   const inner = el('div', { class: 'wiki-in' });
   if (editing) {
     const area = el('textarea', { class: 'raw', 'aria-label': 'Markdown of ' + open, spellcheck: 'false' }); area.value = file.text;
@@ -244,16 +243,6 @@ async function review({ title, subject, checks, findings, saveLabel = 'Save with
   return ok;
 }
 const outcome = (verb, inspection, how) => { const kept = how === 'keep' ? inspection.wording : 0; const removed = inspection.findings.length - kept; return `${verb}${removed ? ` without ${plural(removed, 'hidden item')}` : ''}${kept ? `${removed ? ',' : ''} flagged wording kept` : ''}`; };
-
-function editPoint(path) {
-  const expected = brain.files[path];
-  const text = el('textarea', { class: 'raw', 'aria-label': 'Page text', spellcheck: 'true' });
-  text.value = expected.text;
-  sheet($('sheet'), { modal: true, title: 'Edit ' + B.titleOf(brain, path), body: [text],
-    actions: [{ label: 'Save', primary: true, run: close => { close(); saveEdit(text.value, path, expected); } },
-      { label: 'Cancel', run: close => close() }] });
-  text.focus();
-}
 
 function changeMap(edit) {
   return B.changeBrain(async next => edit(next, dealIndex(await loadDeals())));
@@ -316,40 +305,37 @@ function recoverDraft(text, message) {
 
 function newNote(preset = {}) {
   let pasted = [];
-  const type = el('select', { id: 'n-type' });
-  const picker = categoryPicker(type, brain, preset.type || 'note');
-  // A question appends to a shared page. A child always needs its own dot.
-  if (preset.parent) type.querySelector('option[value="question"]')?.remove();
-  const title = el('input', { id: 'n-title', type: 'text', maxlength: '120' });
+  const title = el('input', { id: 'n-title', type: 'text', maxlength: '120', required: '' });
   const text = el('textarea', { id: 'n-text', maxlength: '4000', style: 'min-height:140px' });
   const hint = el('p', { class: 'muted', text: 'Do not save passwords, keys, bank details or ID numbers.' });
+  const pastedHint = el('p', { class: 'muted', role: 'status' });
+  title.oninput = () => title.setCustomValidity('');
   text.addEventListener('paste', (e) => {
     const html = e.clipboardData && e.clipboardData.getData('text/html');
     if (!html) return;
     const read = F.readHtml(html); pasted = pasted.concat(read.hidden).slice(0, 30);
-    if (read.hidden.length) { e.preventDefault(); document.execCommand('insertText', false, read.text); hint.textContent = `${plural(read.hidden.length, 'hidden piece')} in the copied page left out. The scan will list them.`; }
+    if (read.hidden.length) { e.preventDefault(); document.execCommand('insertText', false, read.text); pastedHint.textContent = `${plural(read.hidden.length, 'hidden piece')} in the copied page left out. The scan will list them.`; }
   });
-  const close = sheet($('sheet'), { modal: true, title: preset.type === 'person' ? 'Add teammate' : preset.parent ? 'Add child' : 'New note', intro: preset.parent ? 'Under ' + (dealGraph.pages.get(preset.parent)?.label || B.titleOf(brain, preset.parent)) : 'KOBO scans your note on save.', body: [
-    el('div', { class: 'field' }, el('label', { for: 'n-type', text: 'File under' }), type, picker.input),
-    el('div', { class: 'field' }, el('label', { for: 'n-title', text: 'Title' }), title),
-    el('div', { class: 'field' }, el('label', { for: 'n-text', text: preset.parent ? 'Text (optional)' : 'Text' }), text), hint],
-  actions: [{ label: 'Scan and save', primary: true, run: async (shut) => {
-    if (preset.parent && !title.value.trim()) { title.focus(); return; }
-    if (!text.value.trim() && !preset.parent) { text.focus(); return; }
-    const category = picker.value();
-    if (!category) return;
-    const values = { type: category, title: title.value, text: text.value.trim() || (preset.type === 'person' ? 'Teammate' : '') };
+  const close = sheet($('sheet'), { modal: true, title: 'Add dot',
+    intro: preset.parent ? 'Under ' + (dealGraph.pages.get(preset.parent)?.label || B.titleOf(brain, preset.parent)) : '',
+    body: [
+      el('div', { class: 'field' }, el('label', { for: 'n-title', text: 'Title' }), title),
+      el('div', { class: 'field' }, el('label', { for: 'n-text', text: 'Text (optional)' }), text), hint, pastedHint],
+  actions: [{ label: 'Save', primary: true, run: async (shut) => {
+    title.setCustomValidity(title.value.trim() ? '' : 'Enter a title.');
+    if (!title.reportValidity()) return;
+    const values = { type: preset.parent === 'people.md' ? 'person' : 'note', title: title.value.trim(), text: text.value.trim() };
     shut();
     const inspection = T.inspect(values.text, { hidden: pasted.length ? pasted : null });
-    const how = await review({ title: 'Saving your note', subject: values.title || 'New note', checks: inspection.checks, findings: inspection.findings });
+    const how = await review({ title: 'Saving your dot', subject: values.title, checks: inspection.checks, findings: inspection.findings });
     const body = how === 'keep' ? inspection.textKept : inspection.text;
     const removed = inspection.findings.length - (how === 'keep' ? inspection.wording : 0);
-    if (!how || (!body.trim() && (!preset.parent || values.text))) return;
+    if (!how || (!body.trim() && values.text)) return;
     try {
       const saved = await changeMap((next, index) => {
         const links = preset.parent ? [preset.parent] : undefined;
         const path = B.capture(next, { type: values.type, title: values.title, text: body, links,
-          separate: Boolean(preset.parent), scan: { removed, kept: how === 'keep' }, keepWording: how === 'keep' });
+          separate: true, scan: { removed, kept: how === 'keep' }, keepWording: how === 'keep' });
         if (preset.parent) connectDots(next, index, preset.parent, [path], true);
         return path;
       });
@@ -362,6 +348,13 @@ function newNote(preset = {}) {
       else fail(err.message === 'brain_full' ? 'This brain has reached 200 files. Export it and start a new one.' : 'That could not be saved. Nothing was changed.');
     }
   } }, { label: 'Cancel', run: (shut) => shut() }] });
+  const cancel = $('sheet').querySelector('.row button:last-child');
+  title.onkeydown = event => {
+    if (event.key === 'Tab' && event.shiftKey) { event.preventDefault(); cancel.focus(); }
+  };
+  cancel.onkeydown = event => {
+    if (event.key === 'Tab' && !event.shiftKey) { event.preventDefault(); title.focus(); }
+  };
   title.focus();
   return close;
 }
@@ -568,7 +561,6 @@ function chooseDrive() {
     notify(plural(saved.result.count, 'file') + ' imported', saved.result.focus);
   });
 }
-$('welcome-drive').onclick = chooseDrive;
 
 async function renderImport() {
   entries = await T.log();
@@ -675,7 +667,7 @@ function endTopicSelection() {
   $('link-topic').setAttribute('aria-expanded', 'false');
 }
 
-function cancelTopicSelection() { endTopicSelection(); $('link-topic').focus(); }
+function cancelTopicSelection() { endTopicSelection(); $('graph').focus(); }
 $('link-topic').onclick = () => selectedDots ? cancelTopicSelection() : startTopicSelection(open);
 $('cancel-links').onclick = cancelTopicSelection;
 $('graph-topic').oninput = paintTopicSelection;
@@ -724,8 +716,7 @@ $('layout').onchange = () => setLayout($('layout').value);
 $('pause').addEventListener('click', () => { const on = $('pause').getAttribute('aria-pressed') !== 'true'; setPaused(on); });
 function setPaused(on) { $('pause').setAttribute('aria-pressed', String(on)); $('pause').textContent = on ? 'Resume motion' : 'Pause motion'; document.body.classList.toggle('motion-paused', on); graph.pause(on); pref.set('kobo.paused', on ? '1' : '0'); }
 $('new-note').addEventListener('click', () => {
-  if (paths().length) newNote();
-  else $('start-own').click();
+  newNote({ parent: open === 'README.md' ? null : open });
 });
 async function exportWorkspace() {
   try { await downloadBackup(); } catch { fail('Could not export the backup. Try again.'); }
@@ -739,14 +730,12 @@ if (usingMac()) {
   setupDrive($('drive'), $('drive-status'), $('sheet'));
   setupClaude($('claude'), $('sheet'), () => brain);
 }
-$('welcome-restore').addEventListener('click', () => $('import-file').click());
 $('import').addEventListener('click', () => $('import-file').click());
 $('import-file').addEventListener('change', (e) => { const file = e.target.files[0]; e.target.value = ''; if (file) importFile(file).catch(err => {
   const messages = { workspace_changed: 'Your workspace changed during import. Open the backup again.', no_markdown_found: 'No Markdown files found in that ZIP.', brain_full: 'This archive exceeds the 200-file Brain limit.', zip_too_large: 'That ZIP is too large.', duplicate_path: 'Two files have the same path.' };
   fail(messages[err.message] || 'Could not restore this ZIP. Check the file and available browser storage.');
 }); });
 $('folder-input').addEventListener('change', (e) => { const list = F.fromInput(e.target.files); const first = e.target.files[0]; const name = first && first.webkitRelativePath ? first.webkitRelativePath.split('/')[0] : 'Folder'; e.target.value = ''; if (list.length) folderScan(list, name); else fail('No documents found. Choose another folder.'); });
-$('welcome-branch').onclick = () => $('branch-input').click();
 $('branch-input').onchange = event => {
   importDocuments(event.target.files);
   event.target.value = '';
@@ -803,6 +792,22 @@ $('capture-shortcut').addEventListener('click', async () => {
 });
 $('edition').textContent = (chrome.runtime.getManifest().oauth2 ? 'Drive' : 'Local') + ' · ' + VERSION;
 setupMacCapture();
+if (!globalThis.koboMac) {
+  const existing = el('button', { type: 'button', class: 'btn', id: 'existing-brain', text: 'Already using KOBO?' });
+  $('welcome').append(existing);
+  existing.onclick = () => {
+    const mac = $('mac-toggle');
+    const actions = [];
+    if (!$('mac-section').hidden) {
+      const connected = usingMac();
+      actions.push({ label: connected ? 'Open Mac app' : 'Connect Mac', primary: true,
+        run: close => { close(); (connected ? $('open-mac') : mac).click(); } });
+    }
+    actions.push({ label: 'Restore backup', run: close => { close(); $('import-file').click(); } },
+      { label: 'Cancel', run: close => close() });
+    sheet($('sheet'), { modal: true, title: 'Open your Brain', actions });
+  };
+}
 $('settings').onclick = () => $('preferences').showModal();
 $('close-settings').onclick = () => $('preferences').close();
 $('preferences').onclose = () => {
@@ -810,7 +815,7 @@ $('preferences').onclose = () => {
   $('reset').textContent = 'Start over';
 };
 $('preferences').addEventListener('click', event => {
-  if (event.target.closest('#export, #import, #demo, #capture-shortcut, #share-pages')) $('preferences').close();
+  if (event.target.closest('#export, #import, #capture-shortcut, #share-pages')) $('preferences').close();
 }, true);
 $('share-branches').onclick = () => {
   const selection = open && open !== 'README.md' ? '#at=' + encodeURIComponent(open) : '';
@@ -823,32 +828,6 @@ $('feedback').addEventListener('click', () => {
   window.open(`mailto:${FEEDBACK_TO}?subject=${encodeURIComponent('KOBO Brain ' + VERSION + ' feedback')}&body=${encodeURIComponent(body)}`);
 });
 
-async function loadDemo() {
-  // Read at click time as another tab can save a passage while this page is open.
-  const current = await B.load();
-  const replace = async () => {
-    const sample = B.demo();
-    const saved = await B.changeBrain(next => {
-      if (JSON.stringify(next) !== JSON.stringify(current)) throw new Error('Your Brain changed. Open the example again to review.');
-      Object.assign(next, sample);
-    });
-    brain = saved.brain;
-    open = null; $('kickoff').hidden = true;
-    await T.setLog(B.demoLog());
-    draw(); setView('brain');
-  };
-  if (!Object.keys(current.files).length) { await replace().catch(err => fail(err.message)); return; }
-  sheet($('sheet'), { modal: true, title: 'Replace your Brain with the example?',
-    intro: 'This replaces your Brain notes, topics and scan log. Your deals stay saved.',
-    actions: [
-      { label: 'Cancel', run: close => close() },
-      { label: 'Export Brain notes', run: () => download(B.exportZip(current), 'kobo-brain.zip') },
-      { label: 'Replace with example', run: async close => { close(); await replace().catch(err => fail(err.message)); } },
-    ] });
-}
-$('see-demo').addEventListener('click', loadDemo);
-$('demo').addEventListener('click', loadDemo);
-$('start-deal').addEventListener('click', () => { dealReview.pick(); setView('deals'); });
 setupOnboarding({
   cancel: () => { draw(); setView('brain'); },
   async create(profile) {
@@ -858,10 +837,9 @@ setupOnboarding({
         Object.assign(next, profile);
       });
       brain = saved.brain;
-      $('kickoff').hidden = true; open = null;
-      setLayout('locked');
+      open = null;
       draw(); blink(); setView('brain');
-      await T.record({ source: 'kick-off', title: plural(paths().length - 1, 'page'), found: 0, decision: 'Created from your answers' });
+      await T.record({ source: 'kick-off', title: plural(paths().length - 1, 'dot'), found: 0, decision: 'Created from your answers' }).catch(() => fail('Brain created. Could not record setup history.'));
     } catch (err) { fail(err.message); return false; }
   },
 });

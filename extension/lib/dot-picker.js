@@ -19,7 +19,7 @@ export function pickDots(overlay, brain, index, path, save) {
   for (const p of [...paths].filter(p => p !== path).sort((a,b) => title(a).localeCompare(title(b)))) {
     const page = index.pages.get(p);
     const kind = page?.note ? page.deal.name + ' · Source' : page ? 'Deal' :
-      isTopic(p) ? 'Topic' : p.includes('/') ? p.split('/')[0] : 'Page';
+      isTopic(p) ? 'Dot' : p.includes('/') ? p.split('/')[0] : 'Dot';
     const input = el('input', { type: 'checkbox', 'aria-label': title(p) });
     const row = el('label', { title: page ? kind : p }, input, el('span', { text: title(p) }), el('small', { class: 'muted', text: kind }));
     choices.push({ p, row, input, match: (title(p) + ' ' + kind).toLowerCase() });
@@ -39,7 +39,7 @@ export function pickDots(overlay, brain, index, path, save) {
       if (!row.hidden) count++;
     }
     empty.hidden = count > 0;
-    empty.textContent = query ? 'No matching dots.' : nest.checked ? 'No other dots can go here.' : 'No unlinked dots. Add a child or move an existing dot here.';
+    empty.textContent = query ? 'No matching dots.' : nest.checked ? 'No other dots can go here.' : 'No unlinked dots. Add a dot or move an existing dot here.';
     submit.disabled = selected.size === 0;
     submit.textContent = (nest.checked ? 'Move' : 'Link') + (selected.size ? ' ' + selected.size : '') + (selected.size === 1 ? ' dot' : ' dots');
   }
